@@ -736,7 +736,7 @@ export function ProductModal({
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
 
   const getInstagramHandle = () => {
-    const rawIg = config?.instagram?.trim() || 'ippolav.studio';
+    const rawIg = (localConfig?.instagram || config?.instagram || '').trim() || 'ippolav.studio';
     return rawIg
       .replace(/^https?:\/\//i, '')
       .replace(/^(www\.)?instagram\.com\//i, '')
@@ -744,6 +744,7 @@ export function ProductModal({
       .replace(/^m\//i, '')
       .replace(/^_u\//i, '')
       .replace(/^@/, '')
+      .replace(/\?.*$/, '')
       .replace(/\/.*$/, '')
       .trim() || 'ippolav.studio';
   };
@@ -1889,7 +1890,8 @@ export function ProductModal({
                 <Instagram className="w-5 h-5" />
               </div>
               <p className="text-sm text-on-surface leading-relaxed font-medium">
-                Texto copiado en el portapapeles, se abrirá el chat de Instagram de mi IG y pega el mensaje.
+                Texto copiado en el portapapeles, se abrirá el chat de Instagram de{' '}
+                <span className="font-bold text-primary">@{instagramHandle}</span> y pega el mensaje.
               </p>
             </div>
 
