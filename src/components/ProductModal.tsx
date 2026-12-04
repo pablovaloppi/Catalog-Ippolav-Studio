@@ -1255,19 +1255,44 @@ export function ProductModal({
           </div>
         </div>
 
-        {realImagesUrl && (
+        {/* Botones de Consulta en Redes Sociales (Horizontal: WhatsApp izquierda, Instagram derecha) */}
+        <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+          {/* Botón WhatsApp */}
           <a
-            href={realImagesUrl}
+            href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-[#833AB4]/20 via-[#FD1D1D]/20 to-[#FCAF45]/20 hover:from-[#833AB4]/35 hover:via-[#FD1D1D]/35 hover:to-[#FCAF45]/35 border border-primary/40 hover:border-primary text-on-surface font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] shadow-sm group"
+            onClick={() => {
+              if (product) trackWhatsAppClick(product);
+            }}
+            className="w-full bg-[#25D366] hover:bg-[#20ba59] active:scale-[0.98] text-white text-[11px] sm:text-sm font-bold py-3 sm:py-3.5 px-2.5 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 shadow-lg shadow-[#25D366]/20 tracking-wide uppercase hover:brightness-105 transition-all cursor-pointer leading-tight text-center"
           >
-            <Instagram className="w-4 h-4 text-primary group-hover:scale-110 transition-transform" />
-            <span>Ver imágenes reales</span>
-            <ExternalLink className="w-3.5 h-3.5 text-on-surface-variant group-hover:text-primary transition-colors" />
+            <MessageCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5 flex-shrink-0" />
+            <span>Consultar por WhatsApp</span>
           </a>
-        )}
 
+          {/* Botón Instagram */}
+          <button
+            type="button"
+            onClick={handleInstagramClick}
+            className="w-full bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] hover:opacity-95 active:scale-[0.98] text-white text-[11px] sm:text-sm font-bold py-3 sm:py-3.5 px-2.5 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 shadow-lg shadow-pink-500/20 tracking-wide uppercase hover:brightness-105 transition-all cursor-pointer leading-tight text-center"
+            title="Consultar por Instagram (copia el mensaje y muestra instrucciones)"
+          >
+            {igStatus === 'copied' ? (
+              <>
+                <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 flex-shrink-0 text-white" />
+                <span>¡Mensaje copiado!</span>
+              </>
+            ) : (
+              <>
+                <Instagram className="w-4 h-4 sm:w-4.5 sm:h-4.5 flex-shrink-0" />
+                <span>Consultar por Instagram</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Box de Info */}
         <div className="grid grid-cols-2 gap-3 p-3.5 bg-surface-container rounded-lg border border-outline-variant/30">
           <div>
             <span className="text-[10px] font-bold text-outline uppercase flex items-center gap-1.5 flex-wrap">
@@ -1291,6 +1316,19 @@ export function ProductModal({
             </div>
           )}
         </div>
+
+        {realImagesUrl && (
+          <a
+            href={realImagesUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-[#833AB4]/20 via-[#FD1D1D]/20 to-[#FCAF45]/20 hover:from-[#833AB4]/35 hover:via-[#FD1D1D]/35 hover:to-[#FCAF45]/35 border border-primary/40 hover:border-primary text-on-surface font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] shadow-sm group"
+          >
+            <Instagram className="w-4 h-4 text-primary group-hover:scale-110 transition-transform" />
+            <span>Ver imágenes reales</span>
+            <ExternalLink className="w-3.5 h-3.5 text-on-surface-variant group-hover:text-primary transition-colors" />
+          </a>
+        )}
 
         {product.description && (
           <div className="text-sm text-on-surface-variant leading-relaxed">
@@ -1800,44 +1838,7 @@ export function ProductModal({
           </div>
         )}
 
-        <div className="space-y-2.5 pt-2">
-          {/* Botones de Consulta en Redes Sociales */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* Botón WhatsApp */}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                if (product) trackWhatsAppClick(product);
-              }}
-              className="w-full bg-[#25D366] hover:bg-[#20ba59] active:scale-[0.98] text-white text-xs sm:text-sm font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/20 tracking-wide uppercase hover:brightness-105 transition-all cursor-pointer"
-            >
-              <MessageCircle className="w-4.5 h-4.5 flex-shrink-0" />
-              <span>Consultar por WhatsApp</span>
-            </a>
-
-            {/* Botón Instagram */}
-            <button
-              type="button"
-              onClick={handleInstagramClick}
-              className="w-full bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] hover:opacity-95 active:scale-[0.98] text-white text-xs sm:text-sm font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-pink-500/20 tracking-wide uppercase hover:brightness-105 transition-all cursor-pointer"
-              title="Consultar por Instagram (copia el mensaje y muestra instrucciones)"
-            >
-              {igStatus === 'copied' ? (
-                <>
-                  <Check className="w-4.5 h-4.5 flex-shrink-0 text-white" />
-                  <span>¡Mensaje copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Instagram className="w-4.5 h-4.5 flex-shrink-0" />
-                  <span>Consultar por Instagram</span>
-                </>
-              )}
-            </button>
-          </div>
-
+        <div className="pt-1">
           <button
             type="button"
             onClick={handleShare}
