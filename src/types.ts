@@ -58,6 +58,8 @@ export interface SiteConfig {
   whatsappMessageTemplate: string;
   adminQuoteMessageTemplate?: string; // Plantilla general de cotizador que copia el administrador
   scaleQuoteTemplates?: Record<string, string>; // Plantillas de cotizador personalizadas por escala (ej: '1/6', '1/4', '1/8', '1/10')
+  paymentDefaultMessage?: string; // Mensaje configurable para {forma de pago default}
+  paymentMonthlyMessage?: string; // Mensaje configurable para {forma de pago en meses}
   searchWhatsAppMessageTemplate?: string;
   cloudinaryCloudName?: string;
   cloudinaryUploadPreset?: string;

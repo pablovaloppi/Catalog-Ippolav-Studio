@@ -15,7 +15,16 @@ export const DEFAULT_ADMIN_QUOTE_TEMPLATE =
 `Hola! Te paso el presupuesto para la figura {figura} ({codigo}) en {escala}:\n\n` +
 `• Precio Final (Contado/Transferencia): {precio final}\n` +
 `• En {cuotas} cuotas de {valorCuota} (Total financiado: {precio final en cuotas})\n\n` +
+`{forma de pago default}\n{forma de pago en meses}\n\n` +
 `Ver figura: {link}`;
+
+export const DEFAULT_PAYMENT_DEFAULT_MESSAGE =
+`• Forma de pago: Seña del 50% ({seña}) para reservar y el restante ({restante}) antes del envío.`;
+
+export const DEFAULT_PAYMENT_MONTHLY_MESSAGE =
+`• Forma de pago en {meses de espera} meses: Seña del 50% ({seña}) para reservar y {cantidad pagos} pagos mensuales de {valor pago}.`;
+
+export type PaymentModeOption = 'default' | 'monthly';
 
 export const COMMON_SCALES = [
   '1/6',
@@ -328,8 +337,9 @@ export interface WaitTimePaymentPlan {
 
 /**
  * Calcula la seña y el esquema de pagos según los días de espera:
+ * - La seña siempre es del 50% del valor total.
  * - Menor a 60 días (30 días / 45 días): 50% de seña para reserva y 1 pago restante (50%) antes del envío.
- * - Desde 60 días o más (60 = 2 meses, 90 = 3 meses, 120 = 4 meses): 30% de seña y el restante (valor total - seña)
+ * - Desde 60 días o más (60 = 2 meses, 90 = 3 meses, 120 = 4 meses): 50% de seña y el restante (valor total - seña)
  *   se divide automáticamente por la cantidad de meses de espera.
  */
 export function calculateWaitTimePaymentPlan(
@@ -341,7 +351,7 @@ export function calculateWaitTimePaymentPlan(
     WAIT_TIME_OPTIONS.find((opt) => opt.days === Number(waitDays)) || WAIT_TIME_OPTIONS[0];
 
   const isExtendedWait = matchedOption.days >= 60;
-  const depositPercent = isExtendedWait ? 30 : 50;
+  const depositPercent = 50;
   const paymentCount = isExtendedWait ? Math.max(1, Math.round(matchedOption.monthsNumeric)) : 1;
 
   if (precioFinalNum <= 0) {
@@ -463,6 +473,10 @@ export function processWhatsAppTemplate({
   scale,
   pricing = {},
   isQuoting = false,
+  paymentMode = 'default',
+  paymentDefaultTemplate,
+  paymentMonthlyTemplate,
+  appendLinkIfMissing = true,
 }: {
   template?: string;
   productTitle: string;
@@ -471,6 +485,10 @@ export function processWhatsAppTemplate({
   scale?: string;
   pricing?: PricingQuoteValues;
   isQuoting?: boolean;
+  paymentMode?: PaymentModeOption;
+  paymentDefaultTemplate?: string;
+  paymentMonthlyTemplate?: string;
+  appendLinkIfMissing?: boolean;
 }): string {
   const rawTemplate = template?.trim() || '';
 
@@ -478,6 +496,58 @@ export function processWhatsAppTemplate({
   let text = rawTemplate;
   if (!text) {
     text = isQuoting ? DEFAULT_ADMIN_QUOTE_TEMPLATE : DEFAULT_USER_INQUIRY_TEMPLATE;
+  }
+
+  // 0. Reemplazos de bloques configurables {forma de pago default} y {forma de pago en meses}
+  const hasPaymentModeTags = /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(text);
+  if (hasPaymentModeTags) {
+    const resolvedDefaultSnippet =
+      paymentMode === 'default'
+        ? processWhatsAppTemplate({
+            template: paymentDefaultTemplate?.trim() || DEFAULT_PAYMENT_DEFAULT_MESSAGE,
+            productTitle,
+            productCode,
+            figureLink,
+            scale,
+            pricing,
+            isQuoting,
+            paymentMode,
+            appendLinkIfMissing: false,
+          })
+        : '';
+
+    const resolvedMonthlySnippet =
+      paymentMode === 'monthly'
+        ? processWhatsAppTemplate({
+            template: paymentMonthlyTemplate?.trim() || DEFAULT_PAYMENT_MONTHLY_MESSAGE,
+            productTitle,
+            productCode,
+            figureLink,
+            scale,
+            pricing,
+            isQuoting,
+            paymentMode,
+            appendLinkIfMissing: false,
+          })
+        : '';
+
+    text = text
+      .replace(
+        /\{\s*(?:forma(?:\s+de)?\s+pago\s+default|forma_de_pago_default|pago\s+default)\s*\}/gi,
+        resolvedDefaultSnippet
+      )
+      .replace(
+        /\{\s*(?:forma(?:\s+de)?\s+pago\s+(?:en\s+)?meses|forma_de_pago_en_meses|pago\s+en\s+meses)\s*\}/gi,
+        resolvedMonthlySnippet
+      );
+
+    // Limpiar líneas vacías residuales generadas al ocultar la etiqueta inactiva
+    text = text
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+$/g, ''))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   // Formato de escala legible (ej: "Escala 1/6 (30cm)" o "1/6 (30cm)")
@@ -500,7 +570,7 @@ export function processWhatsAppTemplate({
       .replace(/\{link\}/gi, figureLink)
       .replace(/\{enlace\}/gi, figureLink)
       .replace(/\{url\}/gi, figureLink);
-  } else {
+  } else if (appendLinkIfMissing) {
     text = `${text}\n\nVer figura: ${figureLink}`;
   }
 

@@ -88,6 +88,8 @@
       "properties": {
         "whatsapp": { "type": "string" },
         "whatsappMessageTemplate": { "type": "string" },
+        "paymentDefaultMessage": { "type": "string" },
+        "paymentMonthlyMessage": { "type": "string" },
         "instagram": { "type": "string" },
         "facebook": { "type": "string" },
         "youtube": { "type": "string" },

@@ -12,6 +12,7 @@ import {
   calculateWaitTimePaymentPlan,
   WAIT_TIME_OPTIONS,
   WaitDaysOption,
+  PaymentModeOption,
   DEFAULT_INSTALLMENT_PLANS, 
   DEFAULT_ADMIN_QUOTE_TEMPLATE, 
   DEFAULT_USER_INQUIRY_TEMPLATE,
@@ -151,15 +152,17 @@ export function ProductModal({
     return activePlans[0]?.installments || 3;
   });
   const [waitDays, setWaitDays] = useState<WaitDaysOption>(30);
+  const [paymentMode, setPaymentMode] = useState<PaymentModeOption>('default');
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
 
   // Estados de guardado de precio
   const [isSavingPrice, setIsSavingPrice] = useState<boolean>(false);
   const [priceSaveFeedback, setPriceSaveFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Resetear tiempo de espera al defecto (30 días) cuando cambia la figura
+  // Resetear tiempo de espera y forma de pago por defecto cuando cambia la figura
   useEffect(() => {
     setWaitDays(30);
+    setPaymentMode('default');
   }, [product?.id]);
 
   // Cada vez que cambia la escala seleccionada o el producto, cargar el precio guardado para esa escala
@@ -534,13 +537,13 @@ export function ProductModal({
   }, [localConfig?.whatsappMessageTemplate, product.title, product.numericId, figureLink, selectedScale]);
 
   // Mensaje exclusivo de cotización y cuotas para el Administrador (para copiar y enviar a clientes)
-  const adminQuotedMessage = useMemo(() => {
-    const rawTemplateToUse = isEditingTemplate
-      ? editedTemplateText
-      : getQuoteTemplateForScale(localConfig, selectedScale);
+  const activeQuoteTemplateRaw = isEditingTemplate
+    ? editedTemplateText
+    : getQuoteTemplateForScale(localConfig, selectedScale);
 
+  const adminQuotedMessage = useMemo(() => {
     return processWhatsAppTemplate({
-      template: rawTemplateToUse,
+      template: activeQuoteTemplateRaw,
       productTitle: product.title,
       productCode: product.numericId,
       figureLink,
@@ -560,10 +563,12 @@ export function ProductModal({
         valorPago: waitPlan.monthlyPaymentFormatted,
       },
       isQuoting: true,
+      paymentMode,
+      paymentDefaultTemplate: localConfig?.paymentDefaultMessage,
+      paymentMonthlyTemplate: localConfig?.paymentMonthlyMessage,
     });
   }, [
-    isEditingTemplate, 
-    editedTemplateText, 
+    activeQuoteTemplateRaw,
     localConfig, 
     selectedScale, 
     product.title, 
@@ -571,6 +576,7 @@ export function ProductModal({
     figureLink, 
     quote, 
     waitPlan,
+    paymentMode,
     precioFinal
   ]);
 
@@ -1485,7 +1491,7 @@ export function ProductModal({
               ) : (
                 <div className="text-[11px] text-on-surface-variant italic">
                   {waitPlan.isExtendedWait
-                    ? `Espera ${waitPlan.waitDays} días (${waitPlan.monthsLabel} meses): Seña 30% + ${waitPlan.paymentCount} pagos mensuales del saldo restante. Ingresa un precio final arriba para ver los montos.`
+                    ? `Espera ${waitPlan.waitDays} días (${waitPlan.monthsLabel} meses): Seña 50% + ${waitPlan.paymentCount} pagos mensuales del saldo restante. Ingresa un precio final arriba para ver los montos.`
                     : `Espera ${waitPlan.waitDays} días (${waitPlan.monthsLabel} ${waitPlan.monthsNumeric === 1 ? 'mes' : 'meses'}): Seña 50% en reserva y 50% restante antes del envío. Ingresa un precio final arriba para ver los montos.`}
                 </div>
               )}
@@ -1503,8 +1509,8 @@ export function ProductModal({
               </div>
             )}
 
-            {/* 3. Mensaje Pre-cargado y Modo Edición de Plantilla */}
-            <div className="space-y-1.5 pt-1">
+            {/* 4. Mensaje Pre-cargado y Modo Edición de Plantilla */}
+            <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold text-outline uppercase tracking-wider flex items-center gap-1">
                   <span>{isEditingTemplate ? 'Modificando Plantilla' : 'Mensaje Pre-cargado listo para copiar'}</span>
@@ -1542,6 +1548,70 @@ export function ProductModal({
                 </div>
               </div>
 
+              {/* Casillas para elegir la Forma de Pago incluida en el Mensaje Pre-cargado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${
+                    paymentMode === 'default'
+                      ? 'bg-primary/15 border-primary text-on-surface shadow-sm'
+                      : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-primary/40'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={paymentMode === 'default'}
+                    onChange={() => setPaymentMode('default')}
+                    className="w-4 h-4 accent-amber-400 rounded cursor-pointer flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <span className="block leading-tight">Forma de pago default</span>
+                    <span className="text-[10px] font-mono text-outline block truncate">{'{forma de pago default}'}</span>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${
+                    paymentMode === 'monthly'
+                      ? 'bg-amber-500/15 border-amber-400 text-on-surface shadow-sm'
+                      : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-amber-400/40'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={paymentMode === 'monthly'}
+                    onChange={() => setPaymentMode('monthly')}
+                    className="w-4 h-4 accent-amber-400 rounded cursor-pointer flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <span className="block leading-tight">Forma de pago en meses</span>
+                    <span className="text-[10px] font-mono text-outline block truncate">{'{forma de pago en meses}'}</span>
+                  </div>
+                </label>
+              </div>
+
+              {!/\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(activeQuoteTemplateRaw) && (
+                <div className="px-2.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 flex-wrap text-[11px] text-amber-200">
+                  <span>
+                    Tu plantilla actual no contiene las etiquetas <code className="font-mono text-amber-300">{'{forma de pago default}'}</code> y <code className="font-mono text-amber-300">{'{forma de pago en meses}'}</code>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const base = activeQuoteTemplateRaw || DEFAULT_ADMIN_QUOTE_TEMPLATE;
+                      const tagsBlock = '{forma de pago default}\n{forma de pago en meses}';
+                      const nextTpl = base.includes('{link}')
+                        ? base.replace(/Ver figura:\s*\{link\}|\{link\}/i, (m) => `${tagsBlock}\n\n${m}`)
+                        : `${base}\n\n${tagsBlock}`;
+                      setEditedTemplateText(nextTpl);
+                      setIsEditingTemplate(true);
+                    }}
+                    className="px-2 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/50 text-amber-100 font-bold text-[10px] cursor-pointer"
+                  >
+                    + Insertar en plantilla
+                  </button>
+                </div>
+              )}
+
               {isEditingTemplate ? (
                 /* Modo Edición de Plantilla en el Modal */
                 <div className="p-3 bg-surface-container-lowest/95 border border-primary/40 rounded-xl space-y-3">
@@ -1571,6 +1641,8 @@ export function ProductModal({
                     <div className="text-[10px] text-outline font-medium">Insertar etiqueta con 1 clic:</div>
                     <div className="flex flex-wrap gap-1">
                       {[
+                        { tag: '{forma de pago default}', label: '+ {forma de pago default}' },
+                        { tag: '{forma de pago en meses}', label: '+ {forma de pago en meses}' },
                         { tag: '{precio final}', label: '+ {precio final}' },
                         { tag: '({precio final}/2)', label: '+ ({precio final}/2)' },
                         { tag: '{valorCuota}', label: '+ {valorCuota}' },

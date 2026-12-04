@@ -42,7 +42,7 @@ import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { TelegramGroupsManager } from './components/TelegramGroupsManager';
 import { formatScale } from './scaleUtils';
 import { matchesProductSearch } from './searchUtils';
-import { processWhatsAppTemplate, DEFAULT_INSTALLMENT_PLANS, DEFAULT_PAYMENT_FEE_RATE, calculateInstallmentQuote, calculateWaitTimePaymentPlan, WAIT_TIME_OPTIONS, WaitDaysOption, formatCurrencyValue, DEFAULT_ADMIN_QUOTE_TEMPLATE, DEFAULT_USER_INQUIRY_TEMPLATE } from './templateUtils';
+import { processWhatsAppTemplate, DEFAULT_INSTALLMENT_PLANS, DEFAULT_PAYMENT_FEE_RATE, calculateInstallmentQuote, calculateWaitTimePaymentPlan, WAIT_TIME_OPTIONS, WaitDaysOption, PaymentModeOption, DEFAULT_PAYMENT_DEFAULT_MESSAGE, DEFAULT_PAYMENT_MONTHLY_MESSAGE, formatCurrencyValue, DEFAULT_ADMIN_QUOTE_TEMPLATE, DEFAULT_USER_INQUIRY_TEMPLATE } from './templateUtils';
 
 // ... other imports ...
 
@@ -2277,6 +2277,8 @@ function ConfigForm({ config }: { config: SiteConfig }) {
     whatsappMessageTemplate: config?.whatsappMessageTemplate || DEFAULT_USER_INQUIRY_TEMPLATE,
     adminQuoteMessageTemplate: config?.adminQuoteMessageTemplate || DEFAULT_ADMIN_QUOTE_TEMPLATE,
     scaleQuoteTemplates: config?.scaleQuoteTemplates || {},
+    paymentDefaultMessage: config?.paymentDefaultMessage ?? DEFAULT_PAYMENT_DEFAULT_MESSAGE,
+    paymentMonthlyMessage: config?.paymentMonthlyMessage ?? DEFAULT_PAYMENT_MONTHLY_MESSAGE,
     installmentPlans: (config?.installmentPlans && config.installmentPlans.length > 0)
       ? config.installmentPlans
       : DEFAULT_INSTALLMENT_PLANS,
@@ -2289,6 +2291,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
   const [simulatedPrice, setSimulatedPrice] = useState<string>('100000');
   const [scaleConfigTab, setScaleConfigTab] = useState<string>('general');
   const [previewWaitDays, setPreviewWaitDays] = useState<WaitDaysOption>(60);
+  const [previewPaymentMode, setPreviewPaymentMode] = useState<PaymentModeOption>('default');
 
   useEffect(() => {
     setFormData({
@@ -2296,6 +2299,8 @@ function ConfigForm({ config }: { config: SiteConfig }) {
       whatsappMessageTemplate: config?.whatsappMessageTemplate || DEFAULT_USER_INQUIRY_TEMPLATE,
       adminQuoteMessageTemplate: config?.adminQuoteMessageTemplate || DEFAULT_ADMIN_QUOTE_TEMPLATE,
       scaleQuoteTemplates: config?.scaleQuoteTemplates || {},
+      paymentDefaultMessage: config?.paymentDefaultMessage ?? DEFAULT_PAYMENT_DEFAULT_MESSAGE,
+      paymentMonthlyMessage: config?.paymentMonthlyMessage ?? DEFAULT_PAYMENT_MONTHLY_MESSAGE,
       installmentPlans: (config?.installmentPlans && config.installmentPlans.length > 0)
         ? config.installmentPlans
         : DEFAULT_INSTALLMENT_PLANS,
@@ -2980,11 +2985,13 @@ function ConfigForm({ config }: { config: SiteConfig }) {
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="text-xs text-outline font-medium">Etiquetas de espera y pagos (según días de espera):</span>
                 {[
+                  { tag: '{forma de pago default}', label: '+ {forma de pago default}', title: 'Inserta el bloque configurable cuando está marcada la casilla Forma de pago default' },
+                  { tag: '{forma de pago en meses}', label: '+ {forma de pago en meses}', title: 'Inserta el bloque configurable cuando está marcada la casilla Forma de pago en meses' },
                   { tag: '{meses de espera}', label: '+ {meses de espera}', title: 'Meses de espera según el plazo seleccionado (1, 1,5, 2, 3 o 4)' },
                   { tag: '{cantidad pagos}', label: '+ {cantidad pagos}', title: 'Cantidad de pagos restantes según los meses de espera (1 en 30/45 días; 2, 3 o 4 en 60/90/120 días)' },
-                  { tag: '{seña}', label: '+ {seña}', title: 'Monto de seña automático (50% en 30/45 días o 30% en 60+ días)' },
+                  { tag: '{seña}', label: '+ {seña}', title: 'Monto de seña automático (50% del valor total)' },
                   { tag: '{valor pago}', label: '+ {valor pago}', title: 'Monto de cada pago restante ((Total - seña) ÷ cantidad de pagos)' },
-                  { tag: '{porcentaje seña}', label: '+ {porcentaje seña}', title: 'Porcentaje de seña aplicado (50% o 30%)' },
+                  { tag: '{porcentaje seña}', label: '+ {porcentaje seña}', title: 'Porcentaje de seña aplicado (50%)' },
                   { tag: '{restante}', label: '+ {restante}', title: 'Saldo restante total luego de la seña (Total - seña)' },
                   { tag: '{dias de espera}', label: '+ {dias de espera}', title: 'Días de espera elegidos (30, 45, 60, 90 o 120)' },
                 ].map(({ tag, label, title }) => (
@@ -3023,6 +3030,113 @@ function ConfigForm({ config }: { config: SiteConfig }) {
               </div>
             </div>
 
+            {/* Mensajes configurables para las casillas de Forma de Pago */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+              <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-primary/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-bold text-on-surface block">
+                      Mensaje «Forma de pago default»
+                    </label>
+                    <span className="text-[10px] font-mono text-primary">
+                      Etiqueta: {'{forma de pago default}'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData(prev => ({ ...prev, paymentDefaultMessage: DEFAULT_PAYMENT_DEFAULT_MESSAGE }));
+                      setSuccess(false);
+                    }}
+                    className="text-[10px] text-primary hover:underline font-semibold cursor-pointer"
+                  >
+                    Restaurar
+                  </button>
+                </div>
+                <textarea
+                  name="paymentDefaultMessage"
+                  value={formData.paymentDefaultMessage ?? ''}
+                  onChange={handleChange}
+                  rows={3}
+                  className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                  placeholder={DEFAULT_PAYMENT_DEFAULT_MESSAGE}
+                />
+                <div className="flex flex-wrap gap-1">
+                  {['{seña}', '{restante}', '{precio final}', '({precio final}/2)'].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setFormData(prev => {
+                          const current = prev.paymentDefaultMessage || '';
+                          return {
+                            ...prev,
+                            paymentDefaultMessage: current.includes(tag) ? current : `${current} ${tag}`.trim()
+                          };
+                        });
+                        setSuccess(false);
+                      }}
+                      className="px-2 py-0.5 rounded bg-primary/15 hover:bg-primary/25 border border-primary/30 text-primary text-[10px] font-mono font-bold cursor-pointer"
+                    >
+                      + {tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-amber-500/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-bold text-on-surface block">
+                      Mensaje «Forma de pago en meses»
+                    </label>
+                    <span className="text-[10px] font-mono text-amber-300">
+                      Etiqueta: {'{forma de pago en meses}'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData(prev => ({ ...prev, paymentMonthlyMessage: DEFAULT_PAYMENT_MONTHLY_MESSAGE }));
+                      setSuccess(false);
+                    }}
+                    className="text-[10px] text-amber-300 hover:underline font-semibold cursor-pointer"
+                  >
+                    Restaurar
+                  </button>
+                </div>
+                <textarea
+                  name="paymentMonthlyMessage"
+                  value={formData.paymentMonthlyMessage ?? ''}
+                  onChange={handleChange}
+                  rows={3}
+                  className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none"
+                  placeholder={DEFAULT_PAYMENT_MONTHLY_MESSAGE}
+                />
+                <div className="flex flex-wrap gap-1">
+                  {['{meses de espera}', '{cantidad pagos}', '{seña}', '{valor pago}', '{restante}', '{dias de espera}'].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setFormData(prev => {
+                          const current = prev.paymentMonthlyMessage || '';
+                          return {
+                            ...prev,
+                            paymentMonthlyMessage: current.includes(tag) ? current : `${current} ${tag}`.trim()
+                          };
+                        });
+                        setSuccess(false);
+                      }}
+                      className="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-mono font-bold cursor-pointer"
+                    >
+                      + {tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             {/* Vista previa en tiempo real */}
             <div className="mt-3 p-3.5 rounded-xl bg-surface-container-lowest/90 border border-outline-variant/30 space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -3048,6 +3162,26 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                     </button>
                   ))}
                 </div>
+              </div>
+              <div className="flex items-center gap-3 flex-wrap text-[11px]">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
+                  <input
+                    type="checkbox"
+                    checked={previewPaymentMode === 'default'}
+                    onChange={() => setPreviewPaymentMode('default')}
+                    className="w-3.5 h-3.5 accent-amber-400 cursor-pointer"
+                  />
+                  <span>Forma de pago default</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
+                  <input
+                    type="checkbox"
+                    checked={previewPaymentMode === 'monthly'}
+                    onChange={() => setPreviewPaymentMode('monthly')}
+                    className="w-3.5 h-3.5 accent-amber-400 cursor-pointer"
+                  />
+                  <span>Forma de pago en meses</span>
+                </label>
               </div>
               <div className="text-xs text-on-surface bg-[#005c4b]/30 text-emerald-200 p-3 rounded-lg border border-emerald-500/20 font-mono whitespace-pre-line leading-relaxed select-all">
                 {(() => {
@@ -3084,6 +3218,9 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                       valorPago: demoWaitPlan.monthlyPaymentFormatted,
                     },
                     isQuoting: true,
+                    paymentMode: previewPaymentMode,
+                    paymentDefaultTemplate: formData.paymentDefaultMessage,
+                    paymentMonthlyTemplate: formData.paymentMonthlyMessage,
                   });
                 })()}
               </div>
