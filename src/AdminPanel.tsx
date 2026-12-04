@@ -3176,14 +3176,23 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                   />
                   <span>Forma de pago default</span>
                 </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
+                <label
+                  className={`inline-flex items-center gap-1.5 font-medium ${
+                    previewWaitDays < 60 ? 'opacity-55 text-outline cursor-not-allowed' : 'cursor-pointer text-on-surface'
+                  }`}
+                  title={previewWaitDays < 60 ? 'Solo se muestra cuando la espera es mayor o igual a 60 días' : undefined}
+                >
                   <input
                     type="checkbox"
-                    checked={previewPaymentModes.monthly}
+                    checked={previewWaitDays >= 60 && previewPaymentModes.monthly}
+                    disabled={previewWaitDays < 60}
                     onChange={(e) => setPreviewPaymentModes(prev => ({ ...prev, monthly: e.target.checked }))}
-                    className="w-3.5 h-3.5 accent-amber-400 cursor-pointer"
+                    className="w-3.5 h-3.5 accent-amber-400 cursor-pointer disabled:cursor-not-allowed"
                   />
-                  <span>Forma de pago en meses</span>
+                  <span>
+                    Forma de pago en meses
+                    {previewWaitDays < 60 && <span className="ml-1 text-[10px] text-amber-400">(solo ≥ 60d)</span>}
+                  </span>
                 </label>
               </div>
               <div className="text-xs text-on-surface bg-[#005c4b]/30 text-emerald-200 p-3 rounded-lg border border-emerald-500/20 font-mono whitespace-pre-line leading-relaxed select-all">

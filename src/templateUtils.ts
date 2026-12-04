@@ -82,6 +82,12 @@ export const WAIT_TIME_OPTIONS: WaitTimeOptionConfig[] = [
   { days: 120, monthsNumeric: 4, monthsLabel: '4', shortLabel: '120 días (4 meses)' },
 ];
 
+export function normalizeWaitDays(raw?: number | string | null): WaitDaysOption {
+  const num = Number(raw);
+  const found = WAIT_TIME_OPTIONS.find((opt) => opt.days === num);
+  return found ? found.days : 30;
+}
+
 export interface PricingQuoteValues {
   precioFinal?: string | number;
   precioFinalCuotas?: string | number;
@@ -508,8 +514,11 @@ export function processWhatsAppTemplate({
   // 0. Reemplazos de bloques configurables {forma de pago default} y {forma de pago en meses}
   const hasPaymentModeTags = /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(text);
   if (hasPaymentModeTags) {
+    const resolvedWaitDays = Number(pricing.waitDays) || 30;
     const showDefaultPayment = paymentModes ? Boolean(paymentModes.default) : paymentMode === 'default';
-    const showMonthlyPayment = paymentModes ? Boolean(paymentModes.monthly) : paymentMode === 'monthly';
+    const showMonthlyPayment =
+      resolvedWaitDays >= 60 &&
+      (paymentModes ? Boolean(paymentModes.monthly) : paymentMode === 'monthly');
 
     const resolvedDefaultSnippet =
       showDefaultPayment

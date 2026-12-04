@@ -67,6 +67,7 @@ export interface SiteConfig {
   googleAnalyticsId?: string;
   installmentPlans?: InstallmentPlan[];
   defaultPaymentFeeRate?: number; // Costo por cobro general por defecto (ej: 0.0926075)
+  defaultWaitDays?: number; // Último tiempo de espera elegido por el admin (30, 45, 60, 90, 120)
 }
 
 export interface TelegramGroup {

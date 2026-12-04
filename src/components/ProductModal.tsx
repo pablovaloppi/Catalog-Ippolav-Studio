@@ -12,6 +12,7 @@ import {
   calculateWaitTimePaymentPlan,
   WAIT_TIME_OPTIONS,
   WaitDaysOption,
+  normalizeWaitDays,
   DEFAULT_INSTALLMENT_PLANS, 
   DEFAULT_ADMIN_QUOTE_TEMPLATE, 
   DEFAULT_USER_INQUIRY_TEMPLATE,
@@ -150,7 +151,22 @@ export function ProductModal({
   const [selectedInstallments, setSelectedInstallments] = useState<number>(() => {
     return activePlans[0]?.installments || 3;
   });
-  const [waitDays, setWaitDays] = useState<WaitDaysOption>(30);
+  const WAIT_DAYS_STORAGE_KEY = 'ippolav_admin_wait_days_v1';
+
+  const [waitDays, setWaitDays] = useState<WaitDaysOption>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem(WAIT_DAYS_STORAGE_KEY);
+        if (saved) return normalizeWaitDays(saved);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (typeof config?.defaultWaitDays === 'number') {
+      return normalizeWaitDays(config.defaultWaitDays);
+    }
+    return 30;
+  });
   const [includeDefaultPayment, setIncludeDefaultPayment] = useState<boolean>(true);
   const [includeMonthlyPayment, setIncludeMonthlyPayment] = useState<boolean>(false);
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
@@ -159,9 +175,24 @@ export function ProductModal({
   const [isSavingPrice, setIsSavingPrice] = useState<boolean>(false);
   const [priceSaveFeedback, setPriceSaveFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Resetear tiempo de espera y forma de pago por defecto cuando cambia la figura
+  // Si aún no había preferencia local en este navegador, sincronizar desde Firestore config
   useEffect(() => {
-    setWaitDays(30);
+    if (typeof config?.defaultWaitDays === 'number') {
+      try {
+        const saved = window.localStorage.getItem(WAIT_DAYS_STORAGE_KEY);
+        if (!saved) {
+          const normalized = normalizeWaitDays(config.defaultWaitDays);
+          setWaitDays(normalized);
+          window.localStorage.setItem(WAIT_DAYS_STORAGE_KEY, String(normalized));
+        }
+      } catch {
+        setWaitDays(normalizeWaitDays(config.defaultWaitDays));
+      }
+    }
+  }, [config?.defaultWaitDays]);
+
+  // Resetear casillas de forma de pago por defecto cuando cambia la figura (manteniendo el tiempo de espera elegido)
+  useEffect(() => {
     setIncludeDefaultPayment(true);
     setIncludeMonthlyPayment(false);
   }, [product?.id]);
@@ -205,6 +236,34 @@ export function ProductModal({
   const waitPlan = useMemo(() => {
     return calculateWaitTimePaymentPlan(precioFinal, waitDays);
   }, [precioFinal, waitDays]);
+
+  const handleSelectWaitDays = async (days: WaitDaysOption) => {
+    setWaitDays(days);
+    try {
+      window.localStorage.setItem(WAIT_DAYS_STORAGE_KEY, String(days));
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (!isAdmin) return;
+    try {
+      const updatedConfig: SiteConfig = {
+        ...(localConfig || {
+          whatsapp: '',
+          instagram: '',
+          facebook: '',
+          youtube: '',
+          whatsappMessageTemplate: DEFAULT_USER_INQUIRY_TEMPLATE,
+        }),
+        defaultWaitDays: days,
+      };
+      setLocalConfig(updatedConfig);
+      onUpdateConfig?.(updatedConfig);
+      await setDoc(doc(db, 'config', 'site'), { defaultWaitDays: days }, { merge: true });
+    } catch (err) {
+      console.warn('No se pudo guardar el tiempo de espera predeterminado en Firestore:', err);
+    }
+  };
 
   // Guardar el precio de la escala seleccionada en Firestore
   const handleSavePrice = async () => {
@@ -1446,7 +1505,7 @@ export function ProductModal({
                     <button
                       key={opt.days}
                       type="button"
-                      onClick={() => setWaitDays(opt.days)}
+                      onClick={() => handleSelectWaitDays(opt.days)}
                       className={`py-1.5 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1 ${
                         isSelected
                           ? 'bg-amber-500 text-black border-amber-400 shadow-sm scale-105 ring-2 ring-amber-400/40'
@@ -1575,20 +1634,27 @@ export function ProductModal({
                 </label>
 
                 <label
-                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${
-                    includeMonthlyPayment
-                      ? 'bg-amber-500/15 border-amber-400 text-on-surface shadow-sm'
-                      : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-amber-400/40'
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold transition-all select-none ${
+                    waitDays < 60
+                      ? 'bg-surface-container-lowest/40 border-outline-variant/25 text-outline opacity-65 cursor-not-allowed'
+                      : includeMonthlyPayment
+                        ? 'bg-amber-500/15 border-amber-400 text-on-surface shadow-sm cursor-pointer'
+                        : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-amber-400/40 cursor-pointer'
                   }`}
+                  title={waitDays < 60 ? 'Solo se muestra cuando el tiempo de espera es mayor o igual a 60 días' : 'Incluir mensaje de forma de pago en meses'}
                 >
                   <input
                     type="checkbox"
-                    checked={includeMonthlyPayment}
+                    checked={waitDays >= 60 && includeMonthlyPayment}
+                    disabled={waitDays < 60}
                     onChange={(e) => setIncludeMonthlyPayment(e.target.checked)}
-                    className="w-4 h-4 accent-amber-400 rounded cursor-pointer flex-shrink-0"
+                    className="w-4 h-4 accent-amber-400 rounded cursor-pointer disabled:cursor-not-allowed flex-shrink-0"
                   />
                   <div className="min-w-0">
-                    <span className="block leading-tight">Forma de pago en meses</span>
+                    <span className="block leading-tight">
+                      Forma de pago en meses
+                      {waitDays < 60 && <span className="ml-1 text-[10px] text-amber-400/90 font-normal">(≥ 60 días)</span>}
+                    </span>
                     <span className="text-[10px] font-mono text-outline block truncate">{'{forma de pago en meses}'}</span>
                   </div>
                 </label>

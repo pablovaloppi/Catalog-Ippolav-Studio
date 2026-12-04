@@ -94,7 +94,8 @@
         "facebook": { "type": "string" },
         "youtube": { "type": "string" },
         "metaPixelId": { "type": "string" },
-        "googleAnalyticsId": { "type": "string" }
+        "googleAnalyticsId": { "type": "string" },
+        "defaultWaitDays": { "type": "number" }
       }
     },
     "analyticsDaily": {
