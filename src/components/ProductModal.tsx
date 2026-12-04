@@ -58,7 +58,11 @@ export function ProductModal({
   const [shareStatus, setShareStatus] = useState<'idle' | 'copied' | 'shared'>('idle');
   const [imageShareStatus, setImageShareStatus] = useState<'idle' | 'loading' | 'shared' | 'downloaded'>('idle');
   const [igStatus, setIgStatus] = useState<'idle' | 'copied'>('idle');
+  const [showInstagramNotice, setShowInstagramNotice] = useState<boolean>(false);
+  const [igCopyFailed, setIgCopyFailed] = useState<boolean>(false);
   const startFullScreenRef = useRef(initialFullScreen);
+  const showInstagramNoticeRef = useRef(false);
+  showInstagramNoticeRef.current = showInstagramNotice;
 
   const { isAdmin } = useAuth();
 
@@ -460,6 +464,9 @@ export function ProductModal({
     // Resetear índices y banderas al abrir nuevo producto
     setCurrentImageIndex(initialImageIndex);
     setIsFullScreen(initialFullScreen);
+    setShowInstagramNotice(false);
+    setIgCopyFailed(false);
+    setIgStatus('idle');
     startFullScreenRef.current = initialFullScreen;
     closedByHistoryRef.current = false;
     isClosingFullScreenManually.current = false;
@@ -508,7 +515,9 @@ export function ProductModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isFullScreenRef.current) {
+        if (showInstagramNoticeRef.current) {
+          setShowInstagramNotice(false);
+        } else if (isFullScreenRef.current) {
           closeFullScreen();
         } else {
           closeModal();
@@ -742,7 +751,7 @@ export function ProductModal({
   };
   const instagramHandle = getInstagramHandle();
   // Enlace universal oficial de Meta para abrir directamente el chat / conversación privada
-  const instagramDmUrl = `https://ig.me/m/${instagramHandle}?text=${whatsappMessage}`;
+  const instagramDmUrl = `https://ig.me/m/${instagramHandle}`;
 
   const copyTextToClipboard = async (text: string): Promise<boolean> => {
     let copied = false;
@@ -809,24 +818,25 @@ export function ProductModal({
       trackInstagramClick(product);
     }
 
-    // 1. Copiar primero el mensaje al portapapeles de inmediato antes de que el navegador pierda foco
-    await copyTextToClipboard(userPublicMessage);
-    setIgStatus('copied');
-    setTimeout(() => {
-      setIgStatus('idle');
-    }, 3000);
+    // Copiar primero el mensaje al portapapeles y mostrar aviso claro antes de ir a Instagram
+    const copied = await copyTextToClipboard(userPublicMessage);
+    setIgCopyFailed(!copied);
+    setIgStatus(copied ? 'copied' : 'idle');
+    setShowInstagramNotice(true);
+  };
 
-    const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    const targetUrl = instagramDmUrl;
-
-    if (isMobile) {
-      // En dispositivos móviles, redirección directa a la app/chat de Instagram
-      window.location.href = targetUrl;
-    } else {
-      // En computadoras de escritorio, abrir chat directo en nueva pestaña
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  const handleCopyInstagramMessageAgain = async () => {
+    const copied = await copyTextToClipboard(userPublicMessage);
+    setIgCopyFailed(!copied);
+    if (copied) {
+      setIgStatus('copied');
+      setTimeout(() => {
+        setIgStatus('idle');
+      }, 3000);
     }
   };
+
+  const isMobileDevice = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
   const currentImageUrl = product.imageUrls?.[currentImageIndex] || '';
 
@@ -1832,12 +1842,12 @@ export function ProductModal({
               type="button"
               onClick={handleInstagramClick}
               className="w-full bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] hover:opacity-95 active:scale-[0.98] text-white text-xs sm:text-sm font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-pink-500/20 tracking-wide uppercase hover:brightness-105 transition-all cursor-pointer"
-              title="Consultar por Instagram (copia el mensaje y abre el chat directo)"
+              title="Consultar por Instagram (copia el mensaje y muestra instrucciones)"
             >
               {igStatus === 'copied' ? (
                 <>
                   <Check className="w-4.5 h-4.5 flex-shrink-0 text-white" />
-                  <span>¡Mensaje copiado! Abriendo Instagram...</span>
+                  <span>¡Mensaje copiado!</span>
                 </>
               ) : (
                 <>
@@ -1871,6 +1881,118 @@ export function ProductModal({
           </button>
         </div>
       </div>
+
+      {/* Aviso antes de abrir Instagram: explica que el mensaje ya fue copiado y solo debe pegarlo */}
+      {showInstagramNotice && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.target === e.currentTarget) {
+              setShowInstagramNotice(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ig-notice-title"
+            className="bg-surface-container-low border border-primary/35 rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4 relative animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowInstagramNotice(false)}
+              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface border border-outline-variant/40 cursor-pointer"
+              aria-label="Cerrar aviso"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-start gap-3 pr-8">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#833ab4] via-[#fd1d1d] to-[#fcb045] flex items-center justify-center text-white flex-shrink-0 shadow-md shadow-pink-500/20">
+                <Instagram className="w-5 h-5" />
+              </div>
+              <div>
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1 border ${
+                  igCopyFailed
+                    ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
+                    : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                }`}>
+                  {igCopyFailed ? (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copiá el mensaje manualmente</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3 h-3" />
+                      <span>¡Mensaje copiado al portapapeles!</span>
+                    </>
+                  )}
+                </div>
+                <h3 id="ig-notice-title" className="font-serif text-lg font-semibold text-on-surface leading-snug">
+                  Listo para enviar por Instagram
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant/40 text-xs sm:text-sm text-on-surface leading-relaxed">
+              Instagram no permite completar el texto automáticamente. Cuando se abra el chat con{' '}
+              <span className="font-bold text-primary">@{instagramHandle}</span>, solo tocá en el cuadro de mensaje y elegí{' '}
+              <strong className="text-primary">«Pegar»</strong> para enviarlo.
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  Tu mensaje preparado
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyInstagramMessageAgain}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                >
+                  {igStatus === 'copied' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-300">¡Copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copiar de nuevo</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="p-2.5 rounded-lg bg-surface-container-lowest/90 border border-outline-variant/40 text-xs text-on-surface-variant whitespace-pre-line max-h-32 overflow-y-auto select-all font-sans leading-relaxed">
+                {userPublicMessage}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowInstagramNotice(false)}
+                className="sm:w-auto px-4 py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/40 text-xs font-bold text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+              >
+                Cerrar
+              </button>
+              <a
+                href={instagramDmUrl}
+                target={isMobileDevice ? undefined : '_blank'}
+                rel={isMobileDevice ? undefined : 'noopener noreferrer'}
+                onClick={() => setShowInstagramNotice(false)}
+                className="flex-1 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] hover:opacity-95 active:scale-[0.98] text-white text-xs sm:text-sm font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-pink-500/20 tracking-wide uppercase transition-all cursor-pointer"
+              >
+                <span>Abrir chat de Instagram</span>
+                <ExternalLink className="w-4 h-4 flex-shrink-0" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Full screen image overlay con Zoom por Pinch/Doble-Toque y Desplazamiento (Pan) */}
       {isFullScreen && (
