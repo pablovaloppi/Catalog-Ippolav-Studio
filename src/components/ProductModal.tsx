@@ -12,7 +12,6 @@ import {
   calculateWaitTimePaymentPlan,
   WAIT_TIME_OPTIONS,
   WaitDaysOption,
-  PaymentModeOption,
   DEFAULT_INSTALLMENT_PLANS, 
   DEFAULT_ADMIN_QUOTE_TEMPLATE, 
   DEFAULT_USER_INQUIRY_TEMPLATE,
@@ -152,7 +151,8 @@ export function ProductModal({
     return activePlans[0]?.installments || 3;
   });
   const [waitDays, setWaitDays] = useState<WaitDaysOption>(30);
-  const [paymentMode, setPaymentMode] = useState<PaymentModeOption>('default');
+  const [includeDefaultPayment, setIncludeDefaultPayment] = useState<boolean>(true);
+  const [includeMonthlyPayment, setIncludeMonthlyPayment] = useState<boolean>(false);
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
 
   // Estados de guardado de precio
@@ -162,7 +162,8 @@ export function ProductModal({
   // Resetear tiempo de espera y forma de pago por defecto cuando cambia la figura
   useEffect(() => {
     setWaitDays(30);
-    setPaymentMode('default');
+    setIncludeDefaultPayment(true);
+    setIncludeMonthlyPayment(false);
   }, [product?.id]);
 
   // Cada vez que cambia la escala seleccionada o el producto, cargar el precio guardado para esa escala
@@ -563,7 +564,10 @@ export function ProductModal({
         valorPago: waitPlan.monthlyPaymentFormatted,
       },
       isQuoting: true,
-      paymentMode,
+      paymentModes: {
+        default: includeDefaultPayment,
+        monthly: includeMonthlyPayment,
+      },
       paymentDefaultTemplate: localConfig?.paymentDefaultMessage,
       paymentMonthlyTemplate: localConfig?.paymentMonthlyMessage,
     });
@@ -576,7 +580,8 @@ export function ProductModal({
     figureLink, 
     quote, 
     waitPlan,
-    paymentMode,
+    includeDefaultPayment,
+    includeMonthlyPayment,
     precioFinal
   ]);
 
@@ -1548,19 +1553,19 @@ export function ProductModal({
                 </div>
               </div>
 
-              {/* Casillas para elegir la Forma de Pago incluida en el Mensaje Pre-cargado */}
+              {/* Casillas para elegir la Forma de Pago incluida en el Mensaje Pre-cargado (se pueden marcar ambas) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label
                   className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${
-                    paymentMode === 'default'
+                    includeDefaultPayment
                       ? 'bg-primary/15 border-primary text-on-surface shadow-sm'
                       : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-primary/40'
                   }`}
                 >
                   <input
                     type="checkbox"
-                    checked={paymentMode === 'default'}
-                    onChange={() => setPaymentMode('default')}
+                    checked={includeDefaultPayment}
+                    onChange={(e) => setIncludeDefaultPayment(e.target.checked)}
                     className="w-4 h-4 accent-amber-400 rounded cursor-pointer flex-shrink-0"
                   />
                   <div className="min-w-0">
@@ -1571,15 +1576,15 @@ export function ProductModal({
 
                 <label
                   className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${
-                    paymentMode === 'monthly'
+                    includeMonthlyPayment
                       ? 'bg-amber-500/15 border-amber-400 text-on-surface shadow-sm'
                       : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-amber-400/40'
                   }`}
                 >
                   <input
                     type="checkbox"
-                    checked={paymentMode === 'monthly'}
-                    onChange={() => setPaymentMode('monthly')}
+                    checked={includeMonthlyPayment}
+                    onChange={(e) => setIncludeMonthlyPayment(e.target.checked)}
                     className="w-4 h-4 accent-amber-400 rounded cursor-pointer flex-shrink-0"
                   />
                   <div className="min-w-0">

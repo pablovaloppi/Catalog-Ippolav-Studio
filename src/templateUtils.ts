@@ -26,6 +26,11 @@ export const DEFAULT_PAYMENT_MONTHLY_MESSAGE =
 
 export type PaymentModeOption = 'default' | 'monthly';
 
+export interface SelectedPaymentModes {
+  default: boolean;
+  monthly: boolean;
+}
+
 export const COMMON_SCALES = [
   '1/6',
   '1/4',
@@ -474,6 +479,7 @@ export function processWhatsAppTemplate({
   pricing = {},
   isQuoting = false,
   paymentMode = 'default',
+  paymentModes,
   paymentDefaultTemplate,
   paymentMonthlyTemplate,
   appendLinkIfMissing = true,
@@ -486,6 +492,7 @@ export function processWhatsAppTemplate({
   pricing?: PricingQuoteValues;
   isQuoting?: boolean;
   paymentMode?: PaymentModeOption;
+  paymentModes?: SelectedPaymentModes;
   paymentDefaultTemplate?: string;
   paymentMonthlyTemplate?: string;
   appendLinkIfMissing?: boolean;
@@ -501,8 +508,11 @@ export function processWhatsAppTemplate({
   // 0. Reemplazos de bloques configurables {forma de pago default} y {forma de pago en meses}
   const hasPaymentModeTags = /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(text);
   if (hasPaymentModeTags) {
+    const showDefaultPayment = paymentModes ? Boolean(paymentModes.default) : paymentMode === 'default';
+    const showMonthlyPayment = paymentModes ? Boolean(paymentModes.monthly) : paymentMode === 'monthly';
+
     const resolvedDefaultSnippet =
-      paymentMode === 'default'
+      showDefaultPayment
         ? processWhatsAppTemplate({
             template: paymentDefaultTemplate?.trim() || DEFAULT_PAYMENT_DEFAULT_MESSAGE,
             productTitle,
@@ -512,12 +522,13 @@ export function processWhatsAppTemplate({
             pricing,
             isQuoting,
             paymentMode,
+            paymentModes,
             appendLinkIfMissing: false,
           })
         : '';
 
     const resolvedMonthlySnippet =
-      paymentMode === 'monthly'
+      showMonthlyPayment
         ? processWhatsAppTemplate({
             template: paymentMonthlyTemplate?.trim() || DEFAULT_PAYMENT_MONTHLY_MESSAGE,
             productTitle,
@@ -527,6 +538,7 @@ export function processWhatsAppTemplate({
             pricing,
             isQuoting,
             paymentMode,
+            paymentModes,
             appendLinkIfMissing: false,
           })
         : '';

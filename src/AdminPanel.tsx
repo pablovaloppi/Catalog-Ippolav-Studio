@@ -42,7 +42,7 @@ import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { TelegramGroupsManager } from './components/TelegramGroupsManager';
 import { formatScale } from './scaleUtils';
 import { matchesProductSearch } from './searchUtils';
-import { processWhatsAppTemplate, DEFAULT_INSTALLMENT_PLANS, DEFAULT_PAYMENT_FEE_RATE, calculateInstallmentQuote, calculateWaitTimePaymentPlan, WAIT_TIME_OPTIONS, WaitDaysOption, PaymentModeOption, DEFAULT_PAYMENT_DEFAULT_MESSAGE, DEFAULT_PAYMENT_MONTHLY_MESSAGE, formatCurrencyValue, DEFAULT_ADMIN_QUOTE_TEMPLATE, DEFAULT_USER_INQUIRY_TEMPLATE } from './templateUtils';
+import { processWhatsAppTemplate, DEFAULT_INSTALLMENT_PLANS, DEFAULT_PAYMENT_FEE_RATE, calculateInstallmentQuote, calculateWaitTimePaymentPlan, WAIT_TIME_OPTIONS, WaitDaysOption, SelectedPaymentModes, DEFAULT_PAYMENT_DEFAULT_MESSAGE, DEFAULT_PAYMENT_MONTHLY_MESSAGE, formatCurrencyValue, DEFAULT_ADMIN_QUOTE_TEMPLATE, DEFAULT_USER_INQUIRY_TEMPLATE } from './templateUtils';
 
 // ... other imports ...
 
@@ -2291,7 +2291,10 @@ function ConfigForm({ config }: { config: SiteConfig }) {
   const [simulatedPrice, setSimulatedPrice] = useState<string>('100000');
   const [scaleConfigTab, setScaleConfigTab] = useState<string>('general');
   const [previewWaitDays, setPreviewWaitDays] = useState<WaitDaysOption>(60);
-  const [previewPaymentMode, setPreviewPaymentMode] = useState<PaymentModeOption>('default');
+  const [previewPaymentModes, setPreviewPaymentModes] = useState<SelectedPaymentModes>({
+    default: true,
+    monthly: false,
+  });
 
   useEffect(() => {
     setFormData({
@@ -3167,8 +3170,8 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
                   <input
                     type="checkbox"
-                    checked={previewPaymentMode === 'default'}
-                    onChange={() => setPreviewPaymentMode('default')}
+                    checked={previewPaymentModes.default}
+                    onChange={(e) => setPreviewPaymentModes(prev => ({ ...prev, default: e.target.checked }))}
                     className="w-3.5 h-3.5 accent-amber-400 cursor-pointer"
                   />
                   <span>Forma de pago default</span>
@@ -3176,8 +3179,8 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
                   <input
                     type="checkbox"
-                    checked={previewPaymentMode === 'monthly'}
-                    onChange={() => setPreviewPaymentMode('monthly')}
+                    checked={previewPaymentModes.monthly}
+                    onChange={(e) => setPreviewPaymentModes(prev => ({ ...prev, monthly: e.target.checked }))}
                     className="w-3.5 h-3.5 accent-amber-400 cursor-pointer"
                   />
                   <span>Forma de pago en meses</span>
@@ -3218,7 +3221,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                       valorPago: demoWaitPlan.monthlyPaymentFormatted,
                     },
                     isQuoting: true,
-                    paymentMode: previewPaymentMode,
+                    paymentModes: previewPaymentModes,
                     paymentDefaultTemplate: formData.paymentDefaultMessage,
                     paymentMonthlyTemplate: formData.paymentMonthlyMessage,
                   });
