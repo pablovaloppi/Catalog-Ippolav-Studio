@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { X, MessageCircle, HelpCircle, View, ChevronLeft, ChevronRight, Heart, ZoomIn, ZoomOut, RotateCcw, Share2, Check, Instagram, ExternalLink, Copy, Calculator, ShieldCheck, Sparkles, RefreshCw, Edit3, Save, Eye, Layers, Ruler, DollarSign, Clock } from 'lucide-react';
+import { X, MessageCircle, HelpCircle, ChevronLeft, ChevronRight, Heart, ZoomIn, ZoomOut, RotateCcw, Share2, Check, Instagram, ExternalLink, Copy, Calculator, ShieldCheck, Sparkles, RefreshCw, Edit3, Save, Eye, Layers, Ruler, DollarSign, Clock } from 'lucide-react';
 import { Product, SiteConfig } from '../types';
 import { getOptimizedCloudinaryUrl, getCloudinarySrcSet, getStandardJpegUrl, downloadImageAsFile } from '../cloudinaryUtils';
 import { shareFigure, getShareableFigureUrl } from '../urlUtils';
@@ -1144,70 +1144,12 @@ export function ProductModal({
                 </>
               )}
             </button>
-          </div>
-        </div>
-
-        <div 
-          className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/30 group select-none"
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEndEvent}
-        >
-          <button 
-            type="button" 
-            onClick={() => {
-              openFullScreen();
-            }} 
-            className="w-full h-full cursor-zoom-in"
-          >
-            <img 
-              src={getOptimizedCloudinaryUrl(currentImageUrl, 1400, 'good')} 
-              srcSet={getCloudinarySrcSet(currentImageUrl, [720, 960, 1200, 1600, 2000], 'good')}
-              sizes="(max-width: 768px) 100vw, 700px"
-              alt={product.title} 
-              loading="eager"
-              decoding="async"
-              className="w-full h-full object-cover transition-transform hover:scale-105 pointer-events-none" 
-            />
-          </button>
-          
-          {product.imageUrls && product.imageUrls.length > 1 && (
-            <>
-              <button 
-                onClick={handlePrevImage}
-                className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/75"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button 
-                onClick={handleNextImage}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/75"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-              
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
-                {product.imageUrls.map((_, i) => (
-                  <div key={i} className={`w-1.5 h-1.5 rounded-full transition-colors ${i === currentImageIndex ? 'bg-primary' : 'bg-white/50'}`} />
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="absolute bottom-2 right-2 bg-black/75 px-2.5 py-1 rounded text-xs text-on-surface font-mono border border-primary/30 pointer-events-none">
-            ACABADO PREMIUM
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[10px] font-bold text-outline uppercase tracking-wider">Ángulos y Detalles de Escultura</span>
             {isAdmin && currentImageUrl && (
               <button
                 type="button"
                 onClick={handleShareCurrentImage}
                 disabled={imageShareStatus === 'loading'}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 border cursor-pointer disabled:opacity-60 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all active:scale-95 border cursor-pointer disabled:opacity-60 ${
                   imageShareStatus === 'shared' || imageShareStatus === 'downloaded'
                     ? 'bg-emerald-950/80 border-emerald-500/70 text-emerald-300'
                     : 'bg-surface-container border-primary/40 text-primary hover:bg-primary/15 hover:border-primary'
@@ -1238,26 +1180,78 @@ export function ProductModal({
               </button>
             )}
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-2 snap-x">
-            {product.imageUrls?.map((url, i) => (
+        </div>
+
+        <div 
+          className="relative w-full max-w-[460px] mx-auto aspect-[3/4] rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/30 group select-none"
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEndEvent}
+        >
+          <button 
+            type="button" 
+            onClick={() => {
+              openFullScreen();
+            }} 
+            className="w-full h-full cursor-zoom-in flex items-center justify-center"
+          >
+            <img 
+              src={getOptimizedCloudinaryUrl(currentImageUrl, 1400, 'good')} 
+              srcSet={getCloudinarySrcSet(currentImageUrl, [720, 960, 1200, 1600, 2000], 'good')}
+              sizes="(max-width: 768px) 100vw, 460px"
+              alt={product.title} 
+              loading="eager"
+              decoding="async"
+              className="w-full h-full object-contain transition-transform hover:scale-[1.02] pointer-events-none" 
+            />
+          </button>
+          
+          {product.imageUrls && product.imageUrls.length > 1 && (
+            <>
+              <div className="absolute top-2.5 left-2.5 z-10 bg-black/65 backdrop-blur-sm px-2.5 py-1 rounded-full border border-white/15 text-[11px] text-white/90 font-mono pointer-events-none">
+                {currentImageIndex + 1} / {product.imageUrls.length}
+              </div>
+
               <button 
-                key={i} 
-                onClick={() => setCurrentImageIndex(i)} 
-                className={`flex-shrink-0 w-20 aspect-square rounded border ${i === currentImageIndex ? 'border-primary shadow-[0_0_8px_rgba(255,215,0,0.4)]' : 'border-outline-variant/40 hover:border-primary/70'} overflow-hidden bg-surface-container-lowest transition-all snap-start`}
+                type="button"
+                onClick={handlePrevImage}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                aria-label="Imagen anterior"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/65 hover:bg-black/85 active:scale-95 text-white border border-white/20 flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer"
               >
-                <img 
-                  src={getOptimizedCloudinaryUrl(url, 240, 'good')} 
-                  alt={`Vista ${i + 1}`} 
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover hover:scale-110 transition-transform pointer-events-none" 
-                />
+                <ChevronLeft className="w-6 h-6" />
               </button>
-            ))}
-            <div className="flex-shrink-0 w-20 aspect-square rounded border border-dashed border-outline-variant/50 flex flex-col items-center justify-center text-center p-1 text-outline">
-              <View className="w-5 h-5 mb-1" />
-              <span className="text-[9px] font-mono leading-none">360° VIEW</span>
-            </div>
+              <button 
+                type="button"
+                onClick={handleNextImage}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                aria-label="Imagen siguiente"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/65 hover:bg-black/85 active:scale-95 text-white border border-white/20 flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+              
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-black/50 backdrop-blur-sm px-2.5 py-1 rounded-full border border-white/10">
+                {product.imageUrls.map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={`Ver imagen ${i + 1}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentImageIndex(i);
+                    }}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${i === currentImageIndex ? 'w-4 bg-primary' : 'w-2 bg-white/55 hover:bg-white/85'}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="absolute bottom-2.5 right-2.5 bg-black/75 px-2.5 py-1 rounded text-[10px] sm:text-xs text-on-surface font-mono border border-primary/30 pointer-events-none">
+            ACABADO PREMIUM
           </div>
         </div>
 
