@@ -51,11 +51,36 @@ export const DEFAULT_INSTALLMENT_PLANS: InstallmentPlan[] = [
   },
 ];
 
+export type WaitDaysOption = 30 | 45 | 60 | 90 | 120;
+
+export interface WaitTimeOptionConfig {
+  days: WaitDaysOption;
+  monthsNumeric: number;
+  monthsLabel: string;
+  shortLabel: string;
+}
+
+export const WAIT_TIME_OPTIONS: WaitTimeOptionConfig[] = [
+  { days: 30, monthsNumeric: 1, monthsLabel: '1', shortLabel: '30 días (1 mes)' },
+  { days: 45, monthsNumeric: 1.5, monthsLabel: '1,5', shortLabel: '45 días (1,5 meses)' },
+  { days: 60, monthsNumeric: 2, monthsLabel: '2', shortLabel: '60 días (2 meses)' },
+  { days: 90, monthsNumeric: 3, monthsLabel: '3', shortLabel: '90 días (3 meses)' },
+  { days: 120, monthsNumeric: 4, monthsLabel: '4', shortLabel: '120 días (4 meses)' },
+];
+
 export interface PricingQuoteValues {
   precioFinal?: string | number;
   precioFinalCuotas?: string | number;
   cuotas?: string | number;
   valorCuota?: string | number;
+  waitDays?: WaitDaysOption | number;
+  mesesEspera?: string | number;
+  cantidadPagos?: string | number;
+  diasEspera?: string | number;
+  sena?: string | number;
+  porcentajeSena?: string;
+  restante?: string | number;
+  valorPago?: string | number;
 }
 
 /**
@@ -286,6 +311,76 @@ export function calculateInstallmentQuote({
   };
 }
 
+export interface WaitTimePaymentPlan {
+  waitDays: WaitDaysOption;
+  monthsNumeric: number;
+  monthsLabel: string;
+  paymentCount: number;
+  depositPercent: number;
+  depositAmountNum: number;
+  depositAmountFormatted: string;
+  remainingAmountNum: number;
+  remainingAmountFormatted: string;
+  monthlyPaymentNum: number;
+  monthlyPaymentFormatted: string;
+  isExtendedWait: boolean;
+}
+
+/**
+ * Calcula la seña y el esquema de pagos según los días de espera:
+ * - Menor a 60 días (30 días / 45 días): 50% de seña para reserva y 1 pago restante (50%) antes del envío.
+ * - Desde 60 días o más (60 = 2 meses, 90 = 3 meses, 120 = 4 meses): 30% de seña y el restante (valor total - seña)
+ *   se divide automáticamente por la cantidad de meses de espera.
+ */
+export function calculateWaitTimePaymentPlan(
+  precioFinalRaw: string | number,
+  waitDays: number = 30
+): WaitTimePaymentPlan {
+  const precioFinalNum = parseNumericValue(precioFinalRaw);
+  const matchedOption =
+    WAIT_TIME_OPTIONS.find((opt) => opt.days === Number(waitDays)) || WAIT_TIME_OPTIONS[0];
+
+  const isExtendedWait = matchedOption.days >= 60;
+  const depositPercent = isExtendedWait ? 30 : 50;
+  const paymentCount = isExtendedWait ? Math.max(1, Math.round(matchedOption.monthsNumeric)) : 1;
+
+  if (precioFinalNum <= 0) {
+    return {
+      waitDays: matchedOption.days,
+      monthsNumeric: matchedOption.monthsNumeric,
+      monthsLabel: matchedOption.monthsLabel,
+      paymentCount,
+      depositPercent,
+      depositAmountNum: 0,
+      depositAmountFormatted: '',
+      remainingAmountNum: 0,
+      remainingAmountFormatted: '',
+      monthlyPaymentNum: 0,
+      monthlyPaymentFormatted: '',
+      isExtendedWait,
+    };
+  }
+
+  const depositAmountNum = precioFinalNum * (depositPercent / 100);
+  const remainingAmountNum = precioFinalNum - depositAmountNum;
+  const monthlyPaymentNum = paymentCount > 0 ? remainingAmountNum / paymentCount : remainingAmountNum;
+
+  return {
+    waitDays: matchedOption.days,
+    monthsNumeric: matchedOption.monthsNumeric,
+    monthsLabel: matchedOption.monthsLabel,
+    paymentCount,
+    depositPercent,
+    depositAmountNum,
+    depositAmountFormatted: formatCurrencyValue(depositAmountNum),
+    remainingAmountNum,
+    remainingAmountFormatted: formatCurrencyValue(remainingAmountNum),
+    monthlyPaymentNum,
+    monthlyPaymentFormatted: formatCurrencyValue(monthlyPaymentNum),
+    isExtendedWait,
+  };
+}
+
 /**
  * Evalúa expresiones aritméticas seguras con operadores (+, -, *, /) y paréntesis.
  * Retorna el resultado numérico o null si no es una expresión válida.
@@ -322,14 +417,31 @@ export function evaluateSafeMath(expr: string): number | null {
 
 function substituteAndEvaluateMath(
   rawExpr: string,
-  vars: { precioFinalNum: number; precioFinalCuotasNum: number; valorCuotaNum: number; cuotasNum: number }
+  vars: {
+    precioFinalNum: number;
+    precioFinalCuotasNum: number;
+    valorCuotaNum: number;
+    cuotasNum: number;
+    senaNum: number;
+    restanteNum: number;
+    valorPagoNum: number;
+    mesesEsperaNum: number;
+    cantidadPagosNum: number;
+    diasEsperaNum: number;
+  }
 ): string | null {
   // Reemplazar nombres de variables por sus números correspondientes
   let expr = rawExpr
     .replace(/\{?\s*(?:precio\s*final\s*en\s*cuotas|precio_final_en_cuotas)\s*\}?/gi, String(vars.precioFinalCuotasNum))
     .replace(/\{?\s*(?:precio\s*final|precio_final|precio)\s*\}?/gi, String(vars.precioFinalNum))
     .replace(/\{?\s*(?:valor\s*cuota|valorcuota|valor_cuota)\s*\}?/gi, String(vars.valorCuotaNum))
-    .replace(/\{?\s*(?:cuotas)\s*\}?/gi, String(vars.cuotasNum));
+    .replace(/\{?\s*(?:cuotas)\s*\}?/gi, String(vars.cuotasNum))
+    .replace(/\{?\s*(?:seña|sena)\s*\}?/gi, String(vars.senaNum))
+    .replace(/\{?\s*(?:restante)\s*\}?/gi, String(vars.restanteNum))
+    .replace(/\{?\s*(?:valor\s*pago|valor_pago|pago\s*mensual|pago_mensual)\s*\}?/gi, String(vars.valorPagoNum))
+    .replace(/\{?\s*(?:meses\s*de\s*espera|meses_de_espera|meses\s*espera|meses)\s*\}?/gi, String(vars.mesesEsperaNum))
+    .replace(/\{?\s*(?:cantidad\s*de\s*pagos|cantidad_de_pagos|cantidad\s*pagos|cantidad_pagos|pagos)\s*\}?/gi, String(vars.cantidadPagosNum))
+    .replace(/\{?\s*(?:d[ií]as\s*de\s*espera|dias_de_espera|d[ií]as)\s*\}?/gi, String(vars.diasEsperaNum));
 
   // Evaluar matemáticamente
   const evaluated = evaluateSafeMath(expr);
@@ -392,28 +504,57 @@ export function processWhatsAppTemplate({
     text = `${text}\n\nVer figura: ${figureLink}`;
   }
 
-  // 3. Procesamiento de Cotización de Precios
+  // 3. Procesamiento de Cotización de Precios y Plan por Tiempo de Espera
   const precioFinalNum = parseNumericValue(pricing.precioFinal);
   const precioFinalCuotasNum = parseNumericValue(pricing.precioFinalCuotas);
   const valorCuotaNum = parseNumericValue(pricing.valorCuota);
   const cuotasVal = pricing.cuotas ? String(pricing.cuotas).trim() : '3';
   const cuotasNum = parseNumericValue(cuotasVal) || 1;
 
+  const waitPlan = calculateWaitTimePaymentPlan(precioFinalNum, Number(pricing.waitDays) || 30);
+
+  const mesesEsperaVal =
+    pricing.mesesEspera !== undefined && String(pricing.mesesEspera).trim() !== ''
+      ? String(pricing.mesesEspera).trim()
+      : waitPlan.monthsLabel;
+  const cantidadPagosVal =
+    pricing.cantidadPagos !== undefined && String(pricing.cantidadPagos).trim() !== ''
+      ? String(pricing.cantidadPagos).trim()
+      : String(waitPlan.paymentCount);
+  const diasEsperaVal =
+    pricing.diasEspera !== undefined && String(pricing.diasEspera).trim() !== ''
+      ? String(pricing.diasEspera).trim()
+      : String(waitPlan.waitDays);
+
+  const senaNum = pricing.sena !== undefined ? parseNumericValue(pricing.sena) : waitPlan.depositAmountNum;
+  const restanteNum = pricing.restante !== undefined ? parseNumericValue(pricing.restante) : waitPlan.remainingAmountNum;
+  const valorPagoNum = pricing.valorPago !== undefined ? parseNumericValue(pricing.valorPago) : waitPlan.monthlyPaymentNum;
+  const porcentajeSenaVal = pricing.porcentajeSena || `${waitPlan.depositPercent}%`;
+
   const precioFinalFormatted = precioFinalNum > 0 ? formatCurrencyValue(precioFinalNum) : (pricing.precioFinal ? String(pricing.precioFinal).trim() : '');
   const precioFinalCuotasFormatted = precioFinalCuotasNum > 0 ? formatCurrencyValue(precioFinalCuotasNum) : (pricing.precioFinalCuotas ? String(pricing.precioFinalCuotas).trim() : '');
   const valorCuotaFormatted = valorCuotaNum > 0 ? formatCurrencyValue(valorCuotaNum) : (pricing.valorCuota ? String(pricing.valorCuota).trim() : '');
+  const senaFormatted = senaNum > 0 ? formatCurrencyValue(senaNum) : (pricing.sena ? String(pricing.sena).trim() : '');
+  const restanteFormatted = restanteNum > 0 ? formatCurrencyValue(restanteNum) : (pricing.restante ? String(pricing.restante).trim() : '');
+  const valorPagoFormatted = valorPagoNum > 0 ? formatCurrencyValue(valorPagoNum) : (pricing.valorPago ? String(pricing.valorPago).trim() : '');
 
   const mathVars = {
     precioFinalNum,
     precioFinalCuotasNum,
     valorCuotaNum,
     cuotasNum,
+    senaNum,
+    restanteNum,
+    valorPagoNum,
+    mesesEsperaNum: waitPlan.monthsNumeric,
+    cantidadPagosNum: waitPlan.paymentCount,
+    diasEsperaNum: waitPlan.waitDays,
   };
 
   // 4. Procesamiento de Operaciones Aritméticas:
   // 4.1. Expresiones entre paréntesis con etiquetas adentro, ej: ({precio final}/2), $({precio final}/2), ({precio final} * 0.5)
   text = text.replace(/(?:\$\s*)?\(([^{}()]*\{[^{}()]*\}[^{}()]*)\)/g, (match, inner) => {
-    if (/[\+\-\*\/]/.test(inner) && /precio|cuota|valor/i.test(inner)) {
+    if (/[\+\-\*\/]/.test(inner) && /precio|cuota|valor|seña|sena|restante|pago|meses|dias|días/i.test(inner)) {
       const evaluated = substituteAndEvaluateMath(inner, mathVars);
       if (evaluated !== null) return evaluated;
     }
@@ -422,7 +563,7 @@ export function processWhatsAppTemplate({
 
   // 4.2. Operaciones directas adjuntas a etiquetas, ej: {precio final}/2, {precio final} * 0.5
   text = text.replace(/(\{[^{}]+\})\s*([\+\-\*\/])\s*([0-9\.\,]+)/gi, (match, tag, op, num) => {
-    if (/precio|cuota|valor/i.test(tag)) {
+    if (/precio|cuota|valor|seña|sena|restante|pago|meses|dias|días/i.test(tag)) {
       const expr = `${tag} ${op} ${num}`;
       const evaluated = substituteAndEvaluateMath(expr, mathVars);
       if (evaluated !== null) return evaluated;
@@ -435,7 +576,7 @@ export function processWhatsAppTemplate({
     const exprLower = expression.trim().toLowerCase();
 
     // 5.1. Si contiene operadores matemáticos dentro de las llaves ej: {precio final / 2}
-    if (/[\+\-\*\/]/.test(expression) && /precio|cuota|valor/i.test(expression)) {
+    if (/[\+\-\*\/]/.test(expression) && /precio|cuota|valor|seña|sena|restante|pago|meses|dias|días/i.test(expression)) {
       const evaluated = substituteAndEvaluateMath(expression, mathVars);
       if (evaluated !== null) return evaluated;
     }
@@ -451,6 +592,33 @@ export function processWhatsAppTemplate({
     }
     if (exprLower === 'valorcuota' || exprLower === 'valor cuota' || exprLower === 'valor_cuota' || exprLower === 'cuota') {
       return valorCuotaFormatted || (isQuoting ? '$0' : '{valorCuota}');
+    }
+    if (exprLower === 'meses de espera' || exprLower === 'meses_de_espera' || exprLower === 'meses espera' || exprLower === 'meses') {
+      return mesesEsperaVal;
+    }
+    if (
+      exprLower === 'cantidad pagos' ||
+      exprLower === 'cantidad_pagos' ||
+      exprLower === 'cantidad de pagos' ||
+      exprLower === 'cantidad_de_pagos' ||
+      exprLower === 'pagos'
+    ) {
+      return cantidadPagosVal;
+    }
+    if (exprLower === 'dias de espera' || exprLower === 'días de espera' || exprLower === 'dias_de_espera' || exprLower === 'dias' || exprLower === 'días') {
+      return diasEsperaVal;
+    }
+    if (exprLower === 'seña' || exprLower === 'sena') {
+      return senaFormatted || (isQuoting ? '$0' : '{seña}');
+    }
+    if (exprLower === 'porcentaje seña' || exprLower === 'porcentaje sena' || exprLower === 'porcentaje_sena') {
+      return porcentajeSenaVal;
+    }
+    if (exprLower === 'restante') {
+      return restanteFormatted || (isQuoting ? '$0' : '{restante}');
+    }
+    if (exprLower === 'valor pago' || exprLower === 'valor_pago' || exprLower === 'pago mensual' || exprLower === 'pago_mensual') {
+      return valorPagoFormatted || (isQuoting ? '$0' : '{valor pago}');
     }
     if (exprLower === 'escala' || exprLower === 'scale') {
       return displayScale || formattedScale || scale || '';

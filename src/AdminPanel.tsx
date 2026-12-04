@@ -42,7 +42,7 @@ import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { TelegramGroupsManager } from './components/TelegramGroupsManager';
 import { formatScale } from './scaleUtils';
 import { matchesProductSearch } from './searchUtils';
-import { processWhatsAppTemplate, DEFAULT_INSTALLMENT_PLANS, DEFAULT_PAYMENT_FEE_RATE, calculateInstallmentQuote, formatCurrencyValue, DEFAULT_ADMIN_QUOTE_TEMPLATE, DEFAULT_USER_INQUIRY_TEMPLATE } from './templateUtils';
+import { processWhatsAppTemplate, DEFAULT_INSTALLMENT_PLANS, DEFAULT_PAYMENT_FEE_RATE, calculateInstallmentQuote, calculateWaitTimePaymentPlan, WAIT_TIME_OPTIONS, WaitDaysOption, formatCurrencyValue, DEFAULT_ADMIN_QUOTE_TEMPLATE, DEFAULT_USER_INQUIRY_TEMPLATE } from './templateUtils';
 
 // ... other imports ...
 
@@ -2288,6 +2288,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
   const [success, setSuccess] = useState(false);
   const [simulatedPrice, setSimulatedPrice] = useState<string>('100000');
   const [scaleConfigTab, setScaleConfigTab] = useState<string>('general');
+  const [previewWaitDays, setPreviewWaitDays] = useState<WaitDaysOption>(60);
 
   useEffect(() => {
     setFormData({
@@ -2975,26 +2976,88 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                   </button>
                 ))}
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-xs text-outline font-medium">Etiquetas de espera y pagos (según días de espera):</span>
+                {[
+                  { tag: '{meses de espera}', label: '+ {meses de espera}', title: 'Meses de espera según el plazo seleccionado (1, 1,5, 2, 3 o 4)' },
+                  { tag: '{cantidad pagos}', label: '+ {cantidad pagos}', title: 'Cantidad de pagos restantes según los meses de espera (1 en 30/45 días; 2, 3 o 4 en 60/90/120 días)' },
+                  { tag: '{seña}', label: '+ {seña}', title: 'Monto de seña automático (50% en 30/45 días o 30% en 60+ días)' },
+                  { tag: '{valor pago}', label: '+ {valor pago}', title: 'Monto de cada pago restante ((Total - seña) ÷ cantidad de pagos)' },
+                  { tag: '{porcentaje seña}', label: '+ {porcentaje seña}', title: 'Porcentaje de seña aplicado (50% o 30%)' },
+                  { tag: '{restante}', label: '+ {restante}', title: 'Saldo restante total luego de la seña (Total - seña)' },
+                  { tag: '{dias de espera}', label: '+ {dias de espera}', title: 'Días de espera elegidos (30, 45, 60, 90 o 120)' },
+                ].map(({ tag, label, title }) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => {
+                      if (scaleConfigTab === 'general') {
+                        setFormData(prev => {
+                          const current = prev.adminQuoteMessageTemplate || '';
+                          return {
+                            ...prev,
+                            adminQuoteMessageTemplate: current.includes(tag) ? current : `${current} ${tag}`.trim()
+                          };
+                        });
+                      } else {
+                        setFormData(prev => {
+                          const current = prev.scaleQuoteTemplates?.[scaleConfigTab] || prev.adminQuoteMessageTemplate || '';
+                          return {
+                            ...prev,
+                            scaleQuoteTemplates: {
+                              ...(prev.scaleQuoteTemplates || {}),
+                              [scaleConfigTab]: current.includes(tag) ? current : `${current} ${tag}`.trim()
+                            }
+                          };
+                        });
+                      }
+                      setSuccess(false);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-mono font-bold transition-all cursor-pointer active:scale-95"
+                    title={title}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Vista previa en tiempo real */}
             <div className="mt-3 p-3.5 rounded-xl bg-surface-container-lowest/90 border border-outline-variant/30 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-outline">
                   Vista previa en vivo del mensaje de cotización ({scaleConfigTab === 'general' ? 'General' : `Escala ${scaleConfigTab}`}):
                 </span>
-                <span className="text-[10px] text-primary font-mono">
-                  Simulación con $100.000 (3 Cuotas)
-                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] text-primary font-mono mr-1">
+                    Simulación $250.000 • Espera:
+                  </span>
+                  {WAIT_TIME_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.days}
+                      type="button"
+                      onClick={() => setPreviewWaitDays(opt.days)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border transition-colors cursor-pointer ${
+                        previewWaitDays === opt.days
+                          ? 'bg-amber-500 text-black border-amber-400'
+                          : 'bg-surface-container text-on-surface-variant border-outline-variant/40 hover:border-amber-400/50'
+                      }`}
+                    >
+                      {opt.days}d
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="text-xs text-on-surface bg-[#005c4b]/30 text-emerald-200 p-3 rounded-lg border border-emerald-500/20 font-mono whitespace-pre-line leading-relaxed select-all">
                 {(() => {
                   const demoQuote = calculateInstallmentQuote({
-                    precioFinalRaw: 100000,
+                    precioFinalRaw: 250000,
                     installments: 3,
                     plans: plans,
                     defaultFeeRate: formData.defaultPaymentFeeRate,
                   });
+                  const demoWaitPlan = calculateWaitTimePaymentPlan(250000, previewWaitDays);
 
                   const activeTpl = (scaleConfigTab !== 'general' && formData.scaleQuoteTemplates?.[scaleConfigTab]?.trim())
                     ? formData.scaleQuoteTemplates[scaleConfigTab].trim()
@@ -3011,6 +3074,14 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                       precioFinalCuotas: demoQuote.precioFinalCuotasFormatted,
                       cuotas: demoQuote.installments,
                       valorCuota: demoQuote.valorCuotaFormatted,
+                      waitDays: demoWaitPlan.waitDays,
+                      mesesEspera: demoWaitPlan.monthsLabel,
+                      cantidadPagos: demoWaitPlan.paymentCount,
+                      diasEspera: demoWaitPlan.waitDays,
+                      sena: demoWaitPlan.depositAmountFormatted,
+                      porcentajeSena: `${demoWaitPlan.depositPercent}%`,
+                      restante: demoWaitPlan.remainingAmountFormatted,
+                      valorPago: demoWaitPlan.monthlyPaymentFormatted,
                     },
                     isQuoting: true,
                   });

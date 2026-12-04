@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { X, MessageCircle, HelpCircle, View, ChevronLeft, ChevronRight, Heart, ZoomIn, ZoomOut, RotateCcw, Share2, Check, Instagram, ExternalLink, Copy, Calculator, ShieldCheck, Sparkles, RefreshCw, Edit3, Save, Eye, Layers, Ruler, DollarSign } from 'lucide-react';
+import { X, MessageCircle, HelpCircle, View, ChevronLeft, ChevronRight, Heart, ZoomIn, ZoomOut, RotateCcw, Share2, Check, Instagram, ExternalLink, Copy, Calculator, ShieldCheck, Sparkles, RefreshCw, Edit3, Save, Eye, Layers, Ruler, DollarSign, Clock } from 'lucide-react';
 import { Product, SiteConfig } from '../types';
 import { getOptimizedCloudinaryUrl, getCloudinarySrcSet, getStandardJpegUrl, downloadImageAsFile } from '../cloudinaryUtils';
 import { shareFigure, getShareableFigureUrl } from '../urlUtils';
@@ -9,6 +9,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { 
   processWhatsAppTemplate, 
   calculateInstallmentQuote, 
+  calculateWaitTimePaymentPlan,
+  WAIT_TIME_OPTIONS,
+  WaitDaysOption,
   DEFAULT_INSTALLMENT_PLANS, 
   DEFAULT_ADMIN_QUOTE_TEMPLATE, 
   DEFAULT_USER_INQUIRY_TEMPLATE,
@@ -139,7 +142,7 @@ export function ProductModal({
     }
   }, [product?.id]);
 
-  // Estados de Administrador: Precio Final y selección de Cuotas
+  // Estados de Administrador: Precio Final, selección de Cuotas y Tiempo de Espera
   const [precioFinal, setPrecioFinal] = useState<string>(() => {
     const initialPrice = getFigureScalePrice(product, product?.scale?.[0] || '1/6');
     return initialPrice ? String(initialPrice) : '';
@@ -147,11 +150,17 @@ export function ProductModal({
   const [selectedInstallments, setSelectedInstallments] = useState<number>(() => {
     return activePlans[0]?.installments || 3;
   });
+  const [waitDays, setWaitDays] = useState<WaitDaysOption>(30);
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
 
   // Estados de guardado de precio
   const [isSavingPrice, setIsSavingPrice] = useState<boolean>(false);
   const [priceSaveFeedback, setPriceSaveFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Resetear tiempo de espera al defecto (30 días) cuando cambia la figura
+  useEffect(() => {
+    setWaitDays(30);
+  }, [product?.id]);
 
   // Cada vez que cambia la escala seleccionada o el producto, cargar el precio guardado para esa escala
   useEffect(() => {
@@ -187,6 +196,11 @@ export function ProductModal({
       defaultFeeRate: localConfig?.defaultPaymentFeeRate,
     });
   }, [precioFinal, selectedInstallments, activePlans, localConfig?.defaultPaymentFeeRate]);
+
+  // Cálculo automático de seña y pagos según el tiempo de espera seleccionado
+  const waitPlan = useMemo(() => {
+    return calculateWaitTimePaymentPlan(precioFinal, waitDays);
+  }, [precioFinal, waitDays]);
 
   // Guardar el precio de la escala seleccionada en Firestore
   const handleSavePrice = async () => {
@@ -536,6 +550,14 @@ export function ProductModal({
         precioFinalCuotas: quote.precioFinalCuotasFormatted,
         cuotas: quote.installments,
         valorCuota: quote.valorCuotaFormatted,
+        waitDays: waitPlan.waitDays,
+        mesesEspera: waitPlan.monthsLabel,
+        cantidadPagos: waitPlan.paymentCount,
+        diasEspera: waitPlan.waitDays,
+        sena: waitPlan.depositAmountFormatted,
+        porcentajeSena: `${waitPlan.depositPercent}%`,
+        restante: waitPlan.remainingAmountFormatted,
+        valorPago: waitPlan.monthlyPaymentFormatted,
       },
       isQuoting: true,
     });
@@ -548,6 +570,7 @@ export function ProductModal({
     product.numericId, 
     figureLink, 
     quote, 
+    waitPlan,
     precioFinal
   ]);
 
@@ -1388,6 +1411,86 @@ export function ProductModal({
               </div>
             )}
 
+            {/* 3. Sección de Tiempo de Espera y Plan de Seña / Pagos */}
+            <div className="space-y-2.5 p-3 rounded-lg bg-surface-container-lowest/70 border border-outline-variant/35">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <label className="text-[11px] font-bold text-on-surface flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Tiempo de espera &amp; Plan de Pagos:</span>
+                </label>
+                <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                  <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
+                    Seña {waitPlan.depositPercent}%
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/30 font-bold">
+                    {waitPlan.paymentCount} {waitPlan.paymentCount === 1 ? 'pago restante' : 'pagos mensuales'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-1.5 flex-wrap">
+                {WAIT_TIME_OPTIONS.map((opt) => {
+                  const isSelected = waitDays === opt.days;
+                  return (
+                    <button
+                      key={opt.days}
+                      type="button"
+                      onClick={() => setWaitDays(opt.days)}
+                      className={`py-1.5 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1 ${
+                        isSelected
+                          ? 'bg-amber-500 text-black border-amber-400 shadow-sm scale-105 ring-2 ring-amber-400/40'
+                          : 'bg-surface-container text-on-surface-variant border-outline-variant/40 hover:border-amber-400/50 hover:text-on-surface'
+                      }`}
+                    >
+                      <span>{opt.days} días</span>
+                      <span className={`text-[10px] font-normal ${isSelected ? 'text-black/75 font-semibold' : 'text-outline'}`}>
+                        ({opt.monthsLabel} {opt.monthsNumeric === 1 ? 'mes' : 'meses'})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {waitPlan.depositAmountNum > 0 ? (
+                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1.5 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="p-2 rounded bg-black/25 border border-amber-500/20 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-amber-200/90 font-medium">
+                        Seña reserva ({waitPlan.depositPercent}%):
+                      </span>
+                      <span className="font-mono font-bold text-amber-300 text-sm">
+                        {waitPlan.depositAmountFormatted}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded bg-black/25 border border-emerald-500/20 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-emerald-200/90 font-medium">
+                        {waitPlan.isExtendedWait
+                          ? `${waitPlan.paymentCount} pagos de (Total - seña ÷ ${waitPlan.monthsLabel}):`
+                          : 'Restante antes del envío (50%):'}
+                      </span>
+                      <span className="font-mono font-bold text-emerald-300 text-sm">
+                        {waitPlan.monthlyPaymentFormatted}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between flex-wrap gap-2 text-[10px] text-on-surface-variant font-mono pt-0.5">
+                    <span>
+                      Saldo restante: <strong className="text-on-surface">{waitPlan.remainingAmountFormatted}</strong>
+                    </span>
+                    <span>
+                      Meses de espera: <strong className="text-amber-300">{waitPlan.monthsLabel}</strong> • Cantidad de pagos: <strong className="text-emerald-300">{waitPlan.paymentCount}</strong>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[11px] text-on-surface-variant italic">
+                  {waitPlan.isExtendedWait
+                    ? `Espera ${waitPlan.waitDays} días (${waitPlan.monthsLabel} meses): Seña 30% + ${waitPlan.paymentCount} pagos mensuales del saldo restante. Ingresa un precio final arriba para ver los montos.`
+                    : `Espera ${waitPlan.waitDays} días (${waitPlan.monthsLabel} ${waitPlan.monthsNumeric === 1 ? 'mes' : 'meses'}): Seña 50% en reserva y 50% restante antes del envío. Ingresa un precio final arriba para ver los montos.`}
+                </div>
+              )}
+            </div>
+
             {/* Feedback al guardar plantilla */}
             {saveFeedback && (
               <div className={`p-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 animate-in fade-in ${
@@ -1473,6 +1576,13 @@ export function ProductModal({
                         { tag: '{valorCuota}', label: '+ {valorCuota}' },
                         { tag: '{precio final en cuotas}', label: '+ {precio final en cuotas}' },
                         { tag: '{cuotas}', label: '+ {cuotas}' },
+                        { tag: '{meses de espera}', label: '+ {meses de espera}' },
+                        { tag: '{cantidad pagos}', label: '+ {cantidad pagos}' },
+                        { tag: '{seña}', label: '+ {seña}' },
+                        { tag: '{valor pago}', label: '+ {valor pago}' },
+                        { tag: '{porcentaje seña}', label: '+ {porcentaje seña}' },
+                        { tag: '{restante}', label: '+ {restante}' },
+                        { tag: '{dias de espera}', label: '+ {dias de espera}' },
                         { tag: '{escala}', label: '+ {escala}' },
                         { tag: '{figura}', label: '+ {figura}' },
                         { tag: '{codigo}', label: '+ {codigo}' },
