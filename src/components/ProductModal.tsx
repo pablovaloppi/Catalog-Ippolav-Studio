@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { X, MessageCircle, HelpCircle, ChevronLeft, ChevronRight, Heart, ZoomIn, ZoomOut, RotateCcw, Share2, Check, Instagram, ExternalLink, Copy, Calculator, ShieldCheck, Sparkles, RefreshCw, Edit3, Save, Eye, Layers, Ruler, DollarSign, Clock } from 'lucide-react';
+import { X, MessageCircle, HelpCircle, ChevronLeft, ChevronRight, Heart, ZoomIn, ZoomOut, RotateCcw, Share2, Check, Instagram, ExternalLink, Copy, Calculator, ShieldCheck, Sparkles, RefreshCw, Edit3, Save, Eye, Layers, Ruler, DollarSign, Clock, Truck } from 'lucide-react';
 import { Product, SiteConfig } from '../types';
 import { getOptimizedCloudinaryUrl, getCloudinarySrcSet, getStandardJpegUrl, downloadImageAsFile } from '../cloudinaryUtils';
 import { shareFigure, getShareableFigureUrl } from '../urlUtils';
@@ -12,6 +12,7 @@ import {
   calculateWaitTimePaymentPlan,
   WAIT_TIME_OPTIONS,
   WaitDaysOption,
+  ShippingOption,
   normalizeWaitDays,
   DEFAULT_INSTALLMENT_PLANS, 
   DEFAULT_ADMIN_QUOTE_TEMPLATE, 
@@ -172,6 +173,7 @@ export function ProductModal({
   });
   const [includeDefaultPayment, setIncludeDefaultPayment] = useState<boolean>(true);
   const [includeMonthlyPayment, setIncludeMonthlyPayment] = useState<boolean>(false);
+  const [shippingOption, setShippingOption] = useState<ShippingOption>('envio1');
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
 
   // Estados de guardado de precio
@@ -194,10 +196,11 @@ export function ProductModal({
     }
   }, [config?.defaultWaitDays]);
 
-  // Resetear casillas de forma de pago por defecto cuando cambia la figura (manteniendo el tiempo de espera elegido)
+  // Resetear casillas de forma de pago y envío por defecto cuando cambia la figura (manteniendo el tiempo de espera elegido)
   useEffect(() => {
     setIncludeDefaultPayment(true);
     setIncludeMonthlyPayment(false);
+    setShippingOption('envio1');
   }, [product?.id]);
 
   // Cada vez que cambia la escala seleccionada o el producto, cargar el precio guardado para esa escala
@@ -591,6 +594,10 @@ export function ProductModal({
 
   const figureLink = getShareableFigureUrl(product, true);
 
+  const hasRealImages = Boolean(
+    realImagesUrl || (localProduct?.realImagesInstagramUrl || product?.realImagesInstagramUrl || '').trim()
+  );
+
   // Mensaje público de consulta para los usuarios (WhatsApp e Instagram)
   const userPublicMessage = useMemo(() => {
     return processWhatsAppTemplate({
@@ -600,8 +607,10 @@ export function ProductModal({
       figureLink,
       scale: selectedScale,
       isQuoting: false,
+      extraImageTemplate: localConfig?.extraImageMessage,
+      hasRealImages,
     });
-  }, [localConfig?.whatsappMessageTemplate, product.title, product.numericId, figureLink, selectedScale]);
+  }, [localConfig?.whatsappMessageTemplate, localConfig?.extraImageMessage, product.title, product.numericId, figureLink, selectedScale, hasRealImages]);
 
   // Mensaje exclusivo de cotización y cuotas para el Administrador (para copiar y enviar a clientes)
   const activeQuoteTemplateRaw = isEditingTemplate
@@ -636,6 +645,11 @@ export function ProductModal({
       },
       paymentDefaultTemplate: localConfig?.paymentDefaultMessage,
       paymentMonthlyTemplate: localConfig?.paymentMonthlyMessage,
+      shippingOption,
+      shipping1Template: localConfig?.shipping1Message,
+      shipping2Template: localConfig?.shipping2Message,
+      extraImageTemplate: localConfig?.extraImageMessage,
+      hasRealImages,
     });
   }, [
     activeQuoteTemplateRaw,
@@ -648,6 +662,8 @@ export function ProductModal({
     waitPlan,
     includeDefaultPayment,
     includeMonthlyPayment,
+    shippingOption,
+    hasRealImages,
     precioFinal
   ]);
 
@@ -1688,16 +1704,46 @@ export function ProductModal({
                 </label>
               </div>
 
-              {!/\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(activeQuoteTemplateRaw) && (
+              {/* Selector de Envío (Envío gratis o No) debajo de Forma de pagos */}
+              <div className="p-2.5 rounded-lg bg-surface-container-lowest/70 border border-outline-variant/40 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="text-[11px] font-bold text-on-surface flex items-center gap-1.5">
+                    <Truck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Envío en la cotización:</span>
+                  </label>
+                  <span className="text-[10px] font-mono text-outline">
+                    {shippingOption === 'envio1' ? '{envio1}' : '{envio2}'}
+                  </span>
+                </div>
+                <select
+                  aria-label="Seleccionar si tiene envío gratis"
+                  value={shippingOption}
+                  onChange={(e) => setShippingOption(e.target.value as ShippingOption)}
+                  className="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/50 text-xs font-semibold text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
+                >
+                  <option value="envio1">Envío gratis ({'{envio1}'})</option>
+                  <option value="envio2">Sin envío gratis ({'{envio2}'})</option>
+                </select>
+              </div>
+
+              {(!/\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(activeQuoteTemplateRaw) ||
+                !/\{\s*(?:env[ií]o\s*[12]|env[ií]o_[12])\s*\}/i.test(activeQuoteTemplateRaw)) && (
                 <div className="px-2.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 flex-wrap text-[11px] text-amber-200">
                   <span>
-                    Tu plantilla actual no contiene las etiquetas <code className="font-mono text-amber-300">{'{forma de pago default}'}</code> y <code className="font-mono text-amber-300">{'{forma de pago en meses}'}</code>.
+                    Tu plantilla actual no incluye las etiquetas de forma de pago o envío (<code className="font-mono text-amber-300">{'{envio1}'}</code> / <code className="font-mono text-amber-300">{'{envio2}'}</code>).
                   </span>
                   <button
                     type="button"
                     onClick={() => {
                       const base = activeQuoteTemplateRaw || DEFAULT_ADMIN_QUOTE_TEMPLATE;
-                      const tagsBlock = '{forma de pago default}\n{forma de pago en meses}';
+                      const missingTags: string[] = [];
+                      if (!/\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(base)) {
+                        missingTags.push('{forma de pago default}\n{forma de pago en meses}');
+                      }
+                      if (!/\{\s*(?:env[ií]o\s*[12]|env[ií]o_[12])\s*\}/i.test(base)) {
+                        missingTags.push('{envio1}\n{envio2}');
+                      }
+                      const tagsBlock = missingTags.join('\n');
                       const nextTpl = base.includes('{link}')
                         ? base.replace(/Ver figura:\s*\{link\}|\{link\}/i, (m) => `${tagsBlock}\n\n${m}`)
                         : `${base}\n\n${tagsBlock}`;
@@ -1742,6 +1788,9 @@ export function ProductModal({
                       {[
                         { tag: '{forma de pago default}', label: '+ {forma de pago default}' },
                         { tag: '{forma de pago en meses}', label: '+ {forma de pago en meses}' },
+                        { tag: '{envio1}', label: '+ {envio1}' },
+                        { tag: '{envio2}', label: '+ {envio2}' },
+                        { tag: '{imagenextra}', label: '+ {imagenextra}' },
                         { tag: '{precio final}', label: '+ {precio final}' },
                         { tag: '({precio final}/2)', label: '+ ({precio final}/2)' },
                         { tag: '{valorCuota}', label: '+ {valorCuota}' },

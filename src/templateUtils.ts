@@ -15,7 +15,7 @@ export const DEFAULT_ADMIN_QUOTE_TEMPLATE =
 `Hola! Te paso el presupuesto para la figura {figura} ({codigo}) en {escala}:\n\n` +
 `• Precio Final (Contado/Transferencia): {precio final}\n` +
 `• En {cuotas} cuotas de {valorCuota} (Total financiado: {precio final en cuotas})\n\n` +
-`{forma de pago default}\n{forma de pago en meses}\n\n` +
+`{forma de pago default}\n{forma de pago en meses}\n{envio1}\n{envio2}\n\n` +
 `Ver figura: {link}`;
 
 export const DEFAULT_PAYMENT_DEFAULT_MESSAGE =
@@ -24,7 +24,17 @@ export const DEFAULT_PAYMENT_DEFAULT_MESSAGE =
 export const DEFAULT_PAYMENT_MONTHLY_MESSAGE =
 `• Forma de pago en {meses de espera} meses: Seña del 50% ({seña}) para reservar y {cantidad pagos} pagos mensuales de {valor pago}.`;
 
+export const DEFAULT_SHIPPING_1_MESSAGE =
+`• Envío GRATIS incluido a todo el país.`;
+
+export const DEFAULT_SHIPPING_2_MESSAGE =
+`• Envío a cargo del comprador (a coordinar al despachar).`;
+
+export const DEFAULT_EXTRA_IMAGE_MESSAGE =
+`• Si querés ver fotos reales o más detalles de la figura, avisame y te las envío.`;
+
 export type PaymentModeOption = 'default' | 'monthly';
+export type ShippingOption = 'envio1' | 'envio2';
 
 export interface SelectedPaymentModes {
   default: boolean;
@@ -488,7 +498,13 @@ export function processWhatsAppTemplate({
   paymentModes,
   paymentDefaultTemplate,
   paymentMonthlyTemplate,
+  shippingOption = 'envio1',
+  shipping1Template,
+  shipping2Template,
+  extraImageTemplate,
+  hasRealImages = false,
   appendLinkIfMissing = true,
+  _depth = 0,
 }: {
   template?: string;
   productTitle: string;
@@ -501,7 +517,13 @@ export function processWhatsAppTemplate({
   paymentModes?: SelectedPaymentModes;
   paymentDefaultTemplate?: string;
   paymentMonthlyTemplate?: string;
+  shippingOption?: ShippingOption;
+  shipping1Template?: string;
+  shipping2Template?: string;
+  extraImageTemplate?: string;
+  hasRealImages?: boolean;
   appendLinkIfMissing?: boolean;
+  _depth?: number;
 }): string {
   const rawTemplate = template?.trim() || '';
 
@@ -511,58 +533,75 @@ export function processWhatsAppTemplate({
     text = isQuoting ? DEFAULT_ADMIN_QUOTE_TEMPLATE : DEFAULT_USER_INQUIRY_TEMPLATE;
   }
 
-  // 0. Reemplazos de bloques configurables {forma de pago default} y {forma de pago en meses}
-  const hasPaymentModeTags = /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(text);
-  if (hasPaymentModeTags) {
+  // 0. Reemplazos de bloques configurables {forma de pago default}, {forma de pago en meses}, {envio1}, {envio2} y {imagenextra}
+  const hasConfigurableBlocks =
+    /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses)|env[ií]o\s*[12]|envio[12]|env[ií]o_[12]|imagen\s*extra|imagen_extra)\s*\}/i.test(
+      text
+    );
+
+  if (hasConfigurableBlocks && _depth < 2) {
     const resolvedWaitDays = Number(pricing.waitDays) || 30;
     const showDefaultPayment = paymentModes ? Boolean(paymentModes.default) : paymentMode === 'default';
     const showMonthlyPayment =
       resolvedWaitDays >= 60 &&
       (paymentModes ? Boolean(paymentModes.monthly) : paymentMode === 'monthly');
 
-    const resolvedDefaultSnippet =
-      showDefaultPayment
-        ? processWhatsAppTemplate({
-            template: paymentDefaultTemplate?.trim() || DEFAULT_PAYMENT_DEFAULT_MESSAGE,
-            productTitle,
-            productCode,
-            figureLink,
-            scale,
-            pricing,
-            isQuoting,
-            paymentMode,
-            paymentModes,
-            appendLinkIfMissing: false,
-          })
-        : '';
+    const expandSnippet = (snippetRaw: string) =>
+      processWhatsAppTemplate({
+        template: snippetRaw,
+        productTitle,
+        productCode,
+        figureLink,
+        scale,
+        pricing,
+        isQuoting,
+        paymentMode,
+        paymentModes,
+        shippingOption,
+        shipping1Template,
+        shipping2Template,
+        extraImageTemplate,
+        hasRealImages,
+        appendLinkIfMissing: false,
+        _depth: _depth + 1,
+      });
 
-    const resolvedMonthlySnippet =
-      showMonthlyPayment
-        ? processWhatsAppTemplate({
-            template: paymentMonthlyTemplate?.trim() || DEFAULT_PAYMENT_MONTHLY_MESSAGE,
-            productTitle,
-            productCode,
-            figureLink,
-            scale,
-            pricing,
-            isQuoting,
-            paymentMode,
-            paymentModes,
-            appendLinkIfMissing: false,
-          })
-        : '';
+    const resolvedDefaultSnippet = showDefaultPayment
+      ? expandSnippet(paymentDefaultTemplate?.trim() || DEFAULT_PAYMENT_DEFAULT_MESSAGE)
+      : '';
+
+    const resolvedMonthlySnippet = showMonthlyPayment
+      ? expandSnippet(paymentMonthlyTemplate?.trim() || DEFAULT_PAYMENT_MONTHLY_MESSAGE)
+      : '';
+
+    const resolvedShipping1Raw =
+      shipping1Template !== undefined ? shipping1Template.trim() : DEFAULT_SHIPPING_1_MESSAGE;
+    const resolvedShipping2Raw =
+      shipping2Template !== undefined ? shipping2Template.trim() : DEFAULT_SHIPPING_2_MESSAGE;
+    const resolvedExtraImageRaw =
+      extraImageTemplate !== undefined ? extraImageTemplate.trim() : DEFAULT_EXTRA_IMAGE_MESSAGE;
+
+    const resolvedShipping1Snippet =
+      shippingOption === 'envio1' && resolvedShipping1Raw ? expandSnippet(resolvedShipping1Raw) : '';
+    const resolvedShipping2Snippet =
+      shippingOption === 'envio2' && resolvedShipping2Raw ? expandSnippet(resolvedShipping2Raw) : '';
+    const resolvedExtraImageSnippet =
+      !hasRealImages && resolvedExtraImageRaw ? expandSnippet(resolvedExtraImageRaw) : '';
 
     text = text
       .replace(
         /\{\s*(?:forma(?:\s+de)?\s+pago\s+default|forma_de_pago_default|pago\s+default)\s*\}/gi,
-        resolvedDefaultSnippet
+        () => resolvedDefaultSnippet
       )
       .replace(
         /\{\s*(?:forma(?:\s+de)?\s+pago\s+(?:en\s+)?meses|forma_de_pago_en_meses|pago\s+en\s+meses)\s*\}/gi,
-        resolvedMonthlySnippet
-      );
+        () => resolvedMonthlySnippet
+      )
+      .replace(/\{\s*(?:env[ií]o\s*1|env[ií]o_1)\s*\}/gi, () => resolvedShipping1Snippet)
+      .replace(/\{\s*(?:env[ií]o\s*2|env[ií]o_2)\s*\}/gi, () => resolvedShipping2Snippet)
+      .replace(/\{\s*(?:imagen\s*extra|imagen_extra)\s*\}/gi, () => resolvedExtraImageSnippet);
 
-    // Limpiar líneas vacías residuales generadas al ocultar la etiqueta inactiva
+    // Limpiar líneas vacías residuales generadas al ocultar etiquetas inactivas
     text = text
       .split('\n')
       .map((line) => line.replace(/[ \t]+$/g, ''))
