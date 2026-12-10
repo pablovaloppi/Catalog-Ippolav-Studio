@@ -60,8 +60,8 @@ export interface SiteConfig {
   scaleQuoteTemplates?: Record<string, string>; // Plantillas de cotizador personalizadas por escala (ej: '1/6', '1/4', '1/8', '1/10')
   paymentDefaultMessage?: string; // Mensaje configurable para {forma de pago default}
   paymentMonthlyMessage?: string; // Mensaje configurable para {forma de pago en meses}
-  shipping1Message?: string; // Mensaje configurable para {envio1} (envío gratis)
-  shipping2Message?: string; // Mensaje configurable para {envio2} (sin envío gratis)
+  shippingPaidMessage?: string; // Mensaje configurable para {envioPago} (cuando NO tiene envío gratis)
+  shippingFreeMessage?: string; // Mensaje configurable para {envioGratis} (cuando SÍ tiene envío gratis)
   extraImageMessage?: string; // Mensaje configurable para {imagenextra}
   searchWhatsAppMessageTemplate?: string;
   cloudinaryCloudName?: string;

@@ -12,7 +12,6 @@ import {
   calculateWaitTimePaymentPlan,
   WAIT_TIME_OPTIONS,
   WaitDaysOption,
-  ShippingOption,
   normalizeWaitDays,
   DEFAULT_INSTALLMENT_PLANS, 
   DEFAULT_ADMIN_QUOTE_TEMPLATE, 
@@ -173,7 +172,7 @@ export function ProductModal({
   });
   const [includeDefaultPayment, setIncludeDefaultPayment] = useState<boolean>(true);
   const [includeMonthlyPayment, setIncludeMonthlyPayment] = useState<boolean>(false);
-  const [shippingOption, setShippingOption] = useState<ShippingOption>('envio1');
+  const [hasFreeShipping, setHasFreeShipping] = useState<boolean>(false);
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
 
   // Estados de guardado de precio
@@ -196,11 +195,11 @@ export function ProductModal({
     }
   }, [config?.defaultWaitDays]);
 
-  // Resetear casillas de forma de pago y envío por defecto cuando cambia la figura (manteniendo el tiempo de espera elegido)
+  // Resetear casillas de forma de pago y envío gratis por defecto cuando cambia la figura (manteniendo el tiempo de espera elegido)
   useEffect(() => {
     setIncludeDefaultPayment(true);
     setIncludeMonthlyPayment(false);
-    setShippingOption('envio1');
+    setHasFreeShipping(false);
   }, [product?.id]);
 
   // Cada vez que cambia la escala seleccionada o el producto, cargar el precio guardado para esa escala
@@ -645,9 +644,9 @@ export function ProductModal({
       },
       paymentDefaultTemplate: localConfig?.paymentDefaultMessage,
       paymentMonthlyTemplate: localConfig?.paymentMonthlyMessage,
-      shippingOption,
-      shipping1Template: localConfig?.shipping1Message,
-      shipping2Template: localConfig?.shipping2Message,
+      hasFreeShipping,
+      shippingPaidTemplate: localConfig?.shippingPaidMessage,
+      shippingFreeTemplate: localConfig?.shippingFreeMessage,
       extraImageTemplate: localConfig?.extraImageMessage,
       hasRealImages,
     });
@@ -662,7 +661,7 @@ export function ProductModal({
     waitPlan,
     includeDefaultPayment,
     includeMonthlyPayment,
-    shippingOption,
+    hasFreeShipping,
     hasRealImages,
     precioFinal
   ]);
@@ -1704,33 +1703,34 @@ export function ProductModal({
                 </label>
               </div>
 
-              {/* Selector de Envío (Envío gratis o No) debajo de Forma de pagos */}
-              <div className="p-2.5 rounded-lg bg-surface-container-lowest/70 border border-outline-variant/40 space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <label className="text-[11px] font-bold text-on-surface flex items-center gap-1.5">
-                    <Truck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Envío en la cotización:</span>
-                  </label>
+              {/* Casilla Envío Gratis debajo de Forma de pagos */}
+              <label
+                className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${
+                  hasFreeShipping
+                    ? 'bg-emerald-500/15 border-emerald-400 text-on-surface shadow-sm'
+                    : 'bg-surface-container-lowest/70 border-outline-variant/40 text-on-surface-variant hover:border-emerald-400/40'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={hasFreeShipping}
+                  onChange={(e) => setHasFreeShipping(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-400 rounded cursor-pointer flex-shrink-0"
+                />
+                <Truck className={`w-4 h-4 flex-shrink-0 ${hasFreeShipping ? 'text-emerald-400' : 'text-outline'}`} />
+                <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                  <span className="leading-tight">Envío gratis</span>
                   <span className="text-[10px] font-mono text-outline">
-                    {shippingOption === 'envio1' ? '{envio1}' : '{envio2}'}
+                    {hasFreeShipping ? '({envioGratis})' : '({envioPago})'}
                   </span>
                 </div>
-                <select
-                  aria-label="Seleccionar si tiene envío gratis"
-                  value={shippingOption}
-                  onChange={(e) => setShippingOption(e.target.value as ShippingOption)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/50 text-xs font-semibold text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
-                >
-                  <option value="envio1">Envío gratis ({'{envio1}'})</option>
-                  <option value="envio2">Sin envío gratis ({'{envio2}'})</option>
-                </select>
-              </div>
+              </label>
 
               {(!/\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(activeQuoteTemplateRaw) ||
-                !/\{\s*(?:env[ií]o\s*[12]|env[ií]o_[12])\s*\}/i.test(activeQuoteTemplateRaw)) && (
+                !/\{\s*(?:env[ií]o\s*(?:pago|gratis)|env[ií]o_(?:pago|gratis))\s*\}/i.test(activeQuoteTemplateRaw)) && (
                 <div className="px-2.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 flex-wrap text-[11px] text-amber-200">
                   <span>
-                    Tu plantilla actual no incluye las etiquetas de forma de pago o envío (<code className="font-mono text-amber-300">{'{envio1}'}</code> / <code className="font-mono text-amber-300">{'{envio2}'}</code>).
+                    Tu plantilla actual no incluye las etiquetas de forma de pago o envío (<code className="font-mono text-amber-300">{'{envioPago}'}</code> / <code className="font-mono text-amber-300">{'{envioGratis}'}</code>).
                   </span>
                   <button
                     type="button"
@@ -1740,8 +1740,8 @@ export function ProductModal({
                       if (!/\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses))\s*\}/i.test(base)) {
                         missingTags.push('{forma de pago default}\n{forma de pago en meses}');
                       }
-                      if (!/\{\s*(?:env[ií]o\s*[12]|env[ií]o_[12])\s*\}/i.test(base)) {
-                        missingTags.push('{envio1}\n{envio2}');
+                      if (!/\{\s*(?:env[ií]o\s*(?:pago|gratis)|env[ií]o_(?:pago|gratis))\s*\}/i.test(base)) {
+                        missingTags.push('{envioPago}\n{envioGratis}');
                       }
                       const tagsBlock = missingTags.join('\n');
                       const nextTpl = base.includes('{link}')
@@ -1788,8 +1788,8 @@ export function ProductModal({
                       {[
                         { tag: '{forma de pago default}', label: '+ {forma de pago default}' },
                         { tag: '{forma de pago en meses}', label: '+ {forma de pago en meses}' },
-                        { tag: '{envio1}', label: '+ {envio1}' },
-                        { tag: '{envio2}', label: '+ {envio2}' },
+                        { tag: '{envioPago}', label: '+ {envioPago}' },
+                        { tag: '{envioGratis}', label: '+ {envioGratis}' },
                         { tag: '{imagenextra}', label: '+ {imagenextra}' },
                         { tag: '{precio final}', label: '+ {precio final}' },
                         { tag: '({precio final}/2)', label: '+ ({precio final}/2)' },

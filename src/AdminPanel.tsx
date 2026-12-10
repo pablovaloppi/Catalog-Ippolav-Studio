@@ -50,12 +50,11 @@ import {
   calculateWaitTimePaymentPlan,
   WAIT_TIME_OPTIONS,
   WaitDaysOption,
-  ShippingOption,
   SelectedPaymentModes,
   DEFAULT_PAYMENT_DEFAULT_MESSAGE,
   DEFAULT_PAYMENT_MONTHLY_MESSAGE,
-  DEFAULT_SHIPPING_1_MESSAGE,
-  DEFAULT_SHIPPING_2_MESSAGE,
+  DEFAULT_SHIPPING_PAID_MESSAGE,
+  DEFAULT_SHIPPING_FREE_MESSAGE,
   DEFAULT_EXTRA_IMAGE_MESSAGE,
   formatCurrencyValue,
   DEFAULT_ADMIN_QUOTE_TEMPLATE,
@@ -2297,8 +2296,8 @@ function ConfigForm({ config }: { config: SiteConfig }) {
     scaleQuoteTemplates: config?.scaleQuoteTemplates || {},
     paymentDefaultMessage: config?.paymentDefaultMessage ?? DEFAULT_PAYMENT_DEFAULT_MESSAGE,
     paymentMonthlyMessage: config?.paymentMonthlyMessage ?? DEFAULT_PAYMENT_MONTHLY_MESSAGE,
-    shipping1Message: config?.shipping1Message ?? DEFAULT_SHIPPING_1_MESSAGE,
-    shipping2Message: config?.shipping2Message ?? DEFAULT_SHIPPING_2_MESSAGE,
+    shippingPaidMessage: config?.shippingPaidMessage ?? DEFAULT_SHIPPING_PAID_MESSAGE,
+    shippingFreeMessage: config?.shippingFreeMessage ?? DEFAULT_SHIPPING_FREE_MESSAGE,
     extraImageMessage: config?.extraImageMessage ?? DEFAULT_EXTRA_IMAGE_MESSAGE,
     installmentPlans: (config?.installmentPlans && config.installmentPlans.length > 0)
       ? config.installmentPlans
@@ -2316,7 +2315,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
     default: true,
     monthly: false,
   });
-  const [previewShippingOption, setPreviewShippingOption] = useState<ShippingOption>('envio1');
+  const [previewHasFreeShipping, setPreviewHasFreeShipping] = useState<boolean>(false);
   const [previewHasRealImages, setPreviewHasRealImages] = useState<boolean>(false);
 
   useEffect(() => {
@@ -2327,8 +2326,8 @@ function ConfigForm({ config }: { config: SiteConfig }) {
       scaleQuoteTemplates: config?.scaleQuoteTemplates || {},
       paymentDefaultMessage: config?.paymentDefaultMessage ?? DEFAULT_PAYMENT_DEFAULT_MESSAGE,
       paymentMonthlyMessage: config?.paymentMonthlyMessage ?? DEFAULT_PAYMENT_MONTHLY_MESSAGE,
-      shipping1Message: config?.shipping1Message ?? DEFAULT_SHIPPING_1_MESSAGE,
-      shipping2Message: config?.shipping2Message ?? DEFAULT_SHIPPING_2_MESSAGE,
+      shippingPaidMessage: config?.shippingPaidMessage ?? DEFAULT_SHIPPING_PAID_MESSAGE,
+      shippingFreeMessage: config?.shippingFreeMessage ?? DEFAULT_SHIPPING_FREE_MESSAGE,
       extraImageMessage: config?.extraImageMessage ?? DEFAULT_EXTRA_IMAGE_MESSAGE,
       installmentPlans: (config?.installmentPlans && config.installmentPlans.length > 0)
         ? config.installmentPlans
@@ -3061,9 +3060,9 @@ function ConfigForm({ config }: { config: SiteConfig }) {
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="text-xs text-outline font-medium">Etiquetas de envío e imagen extra:</span>
                 {[
-                  { tag: '{envio1}', label: '+ {envio1}', title: 'Inserta el texto personalizado cuando tiene envío gratis' },
-                  { tag: '{envio2}', label: '+ {envio2}', title: 'Inserta el texto personalizado cuando NO tiene envío gratis' },
-                  { tag: '{imagenextra}', label: '+ {imagenextra}', title: 'Inserta el texto editable para imágenes extra / fotos reales' },
+                  { tag: '{envioPago}', label: '+ {envioPago}', title: 'Se muestra cuando la casilla Envío gratis NO está marcada' },
+                  { tag: '{envioGratis}', label: '+ {envioGratis}', title: 'Se muestra cuando la casilla Envío gratis SÍ está marcada' },
+                  { tag: '{imagenextra}', label: '+ {imagenextra}', title: 'Inserta el texto editable para imágenes extra cuando la figura no tiene imágenes reales' },
                 ].map(({ tag, label, title }) => (
                   <button
                     key={tag}
@@ -3207,55 +3206,23 @@ function ConfigForm({ config }: { config: SiteConfig }) {
               </div>
             </div>
 
-            {/* Mensajes configurables para Envío 1, Envío 2 e Imagen Extra */}
+            {/* Mensajes configurables para Envío Pago, Envío Gratis e Imagen Extra */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-emerald-500/30 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Mensaje «Envío 1» (Envío gratis)</span>
-                    </label>
-                    <span className="text-[10px] font-mono text-emerald-300">
-                      Etiqueta: {'{envio1}'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFormData(prev => ({ ...prev, shipping1Message: DEFAULT_SHIPPING_1_MESSAGE }));
-                      setSuccess(false);
-                    }}
-                    className="text-[10px] text-emerald-300 hover:underline font-semibold cursor-pointer"
-                  >
-                    Restaurar
-                  </button>
-                </div>
-                <textarea
-                  name="shipping1Message"
-                  value={formData.shipping1Message ?? ''}
-                  onChange={handleChange}
-                  rows={2}
-                  className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
-                  placeholder={DEFAULT_SHIPPING_1_MESSAGE}
-                />
-              </div>
-
               <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-sky-500/30 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                       <Truck className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Mensaje «Envío 2» (Sin envío gratis)</span>
+                      <span>Mensaje «Envío Pago» (sin envío gratis)</span>
                     </label>
                     <span className="text-[10px] font-mono text-sky-300">
-                      Etiqueta: {'{envio2}'}
+                      Etiqueta: {'{envioPago}'}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setFormData(prev => ({ ...prev, shipping2Message: DEFAULT_SHIPPING_2_MESSAGE }));
+                      setFormData(prev => ({ ...prev, shippingPaidMessage: DEFAULT_SHIPPING_PAID_MESSAGE }));
                       setSuccess(false);
                     }}
                     className="text-[10px] text-sky-300 hover:underline font-semibold cursor-pointer"
@@ -3264,12 +3231,44 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                   </button>
                 </div>
                 <textarea
-                  name="shipping2Message"
-                  value={formData.shipping2Message ?? ''}
+                  name="shippingPaidMessage"
+                  value={formData.shippingPaidMessage ?? ''}
                   onChange={handleChange}
                   rows={2}
                   className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-sky-400 focus:ring-1 focus:ring-sky-400 outline-none"
-                  placeholder={DEFAULT_SHIPPING_2_MESSAGE}
+                  placeholder={DEFAULT_SHIPPING_PAID_MESSAGE}
+                />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-emerald-500/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Mensaje «Envío Gratis»</span>
+                    </label>
+                    <span className="text-[10px] font-mono text-emerald-300">
+                      Etiqueta: {'{envioGratis}'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData(prev => ({ ...prev, shippingFreeMessage: DEFAULT_SHIPPING_FREE_MESSAGE }));
+                      setSuccess(false);
+                    }}
+                    className="text-[10px] text-emerald-300 hover:underline font-semibold cursor-pointer"
+                  >
+                    Restaurar
+                  </button>
+                </div>
+                <textarea
+                  name="shippingFreeMessage"
+                  value={formData.shippingFreeMessage ?? ''}
+                  onChange={handleChange}
+                  rows={2}
+                  className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
+                  placeholder={DEFAULT_SHIPPING_FREE_MESSAGE}
                 />
               </div>
             </div>
@@ -3385,17 +3384,14 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                  <label className="inline-flex items-center gap-1.5 text-on-surface font-medium">
-                    <Truck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Envío:</span>
-                    <select
-                      value={previewShippingOption}
-                      onChange={(e) => setPreviewShippingOption(e.target.value as ShippingOption)}
-                      className="px-2 py-1 rounded bg-surface-container border border-outline-variant/40 text-[11px] font-semibold text-on-surface cursor-pointer outline-none"
-                    >
-                      <option value="envio1">Envío gratis ({'{envio1}'})</option>
-                      <option value="envio2">Sin envío gratis ({'{envio2}'})</option>
-                    </select>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
+                    <input
+                      type="checkbox"
+                      checked={previewHasFreeShipping}
+                      onChange={(e) => setPreviewHasFreeShipping(e.target.checked)}
+                      className="w-3.5 h-3.5 accent-emerald-400 cursor-pointer"
+                    />
+                    <span>Envío gratis</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface font-medium">
                     <input
@@ -3446,9 +3442,9 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                     paymentModes: previewPaymentModes,
                     paymentDefaultTemplate: formData.paymentDefaultMessage,
                     paymentMonthlyTemplate: formData.paymentMonthlyMessage,
-                    shippingOption: previewShippingOption,
-                    shipping1Template: formData.shipping1Message,
-                    shipping2Template: formData.shipping2Message,
+                    hasFreeShipping: previewHasFreeShipping,
+                    shippingPaidTemplate: formData.shippingPaidMessage,
+                    shippingFreeTemplate: formData.shippingFreeMessage,
                     extraImageTemplate: formData.extraImageMessage,
                     hasRealImages: previewHasRealImages,
                   });
