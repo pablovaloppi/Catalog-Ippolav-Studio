@@ -55,6 +55,7 @@ import {
   DEFAULT_PAYMENT_MONTHLY_MESSAGE,
   DEFAULT_SHIPPING_PAID_MESSAGE,
   DEFAULT_SHIPPING_FREE_MESSAGE,
+  DEFAULT_GRATIS_MESSAGE,
   DEFAULT_EXTRA_IMAGE_MESSAGE,
   formatCurrencyValue,
   DEFAULT_ADMIN_QUOTE_TEMPLATE,
@@ -2298,6 +2299,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
     paymentMonthlyMessage: config?.paymentMonthlyMessage ?? DEFAULT_PAYMENT_MONTHLY_MESSAGE,
     shippingPaidMessage: config?.shippingPaidMessage ?? DEFAULT_SHIPPING_PAID_MESSAGE,
     shippingFreeMessage: config?.shippingFreeMessage ?? DEFAULT_SHIPPING_FREE_MESSAGE,
+    gratisMessage: config?.gratisMessage ?? DEFAULT_GRATIS_MESSAGE,
     extraImageMessage: config?.extraImageMessage ?? DEFAULT_EXTRA_IMAGE_MESSAGE,
     installmentPlans: (config?.installmentPlans && config.installmentPlans.length > 0)
       ? config.installmentPlans
@@ -2328,6 +2330,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
       paymentMonthlyMessage: config?.paymentMonthlyMessage ?? DEFAULT_PAYMENT_MONTHLY_MESSAGE,
       shippingPaidMessage: config?.shippingPaidMessage ?? DEFAULT_SHIPPING_PAID_MESSAGE,
       shippingFreeMessage: config?.shippingFreeMessage ?? DEFAULT_SHIPPING_FREE_MESSAGE,
+      gratisMessage: config?.gratisMessage ?? DEFAULT_GRATIS_MESSAGE,
       extraImageMessage: config?.extraImageMessage ?? DEFAULT_EXTRA_IMAGE_MESSAGE,
       installmentPlans: (config?.installmentPlans && config.installmentPlans.length > 0)
         ? config.installmentPlans
@@ -3062,6 +3065,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                 {[
                   { tag: '{envioPago}', label: '+ {envioPago}', title: 'Se muestra cuando la casilla Envío gratis NO está marcada' },
                   { tag: '{envioGratis}', label: '+ {envioGratis}', title: 'Se muestra cuando la casilla Envío gratis SÍ está marcada' },
+                  { tag: '{gratis}', label: '+ {gratis}', title: 'Muestra su texto configurable solo cuando Envío gratis está activado' },
                   { tag: '{imagenextra}', label: '+ {imagenextra}', title: 'Inserta el texto editable para imágenes extra cuando la figura no tiene imágenes reales' },
                 ].map(({ tag, label, title }) => (
                   <button
@@ -3273,56 +3277,111 @@ function ConfigForm({ config }: { config: SiteConfig }) {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-purple-500/30 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                    <ImagePlus className="w-3.5 h-3.5 text-purple-300" />
-                    <span>Mensaje «Imagen Extra»</span>
-                  </label>
-                  <span className="text-[10px] font-mono text-purple-300">
-                    Etiqueta: {'{imagenextra}'} • Solo se muestra si la figura NO tiene imágenes reales
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormData(prev => ({ ...prev, extraImageMessage: DEFAULT_EXTRA_IMAGE_MESSAGE }));
-                    setSuccess(false);
-                  }}
-                  className="text-[10px] text-purple-300 hover:underline font-semibold cursor-pointer"
-                >
-                  Restaurar
-                </button>
-              </div>
-              <textarea
-                name="extraImageMessage"
-                value={formData.extraImageMessage ?? ''}
-                onChange={handleChange}
-                rows={2}
-                className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-purple-400 focus:ring-1 focus:ring-purple-400 outline-none"
-                placeholder={DEFAULT_EXTRA_IMAGE_MESSAGE}
-              />
-              <div className="flex flex-wrap gap-1">
-                {['{figura}', '{codigo}', '{escala}', '{link}'].map((tag) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-emerald-500/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Mensaje «Gratis» (solo con envío gratis)</span>
+                    </label>
+                    <span className="text-[10px] font-mono text-emerald-300">
+                      Etiqueta: {'{gratis}'} • Solo visible si Envío gratis está activado
+                    </span>
+                  </div>
                   <button
-                    key={tag}
                     type="button"
                     onClick={() => {
-                      setFormData(prev => {
-                        const current = prev.extraImageMessage || '';
-                        return {
-                          ...prev,
-                          extraImageMessage: current.includes(tag) ? current : `${current} ${tag}`.trim()
-                        };
-                      });
+                      setFormData(prev => ({ ...prev, gratisMessage: DEFAULT_GRATIS_MESSAGE }));
                       setSuccess(false);
                     }}
-                    className="px-2 py-0.5 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-200 text-[10px] font-mono font-bold cursor-pointer"
+                    className="text-[10px] text-emerald-300 hover:underline font-semibold cursor-pointer"
                   >
-                    + {tag}
+                    Restaurar
                   </button>
-                ))}
+                </div>
+                <textarea
+                  name="gratisMessage"
+                  value={formData.gratisMessage ?? ''}
+                  onChange={handleChange}
+                  rows={2}
+                  className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
+                  placeholder={DEFAULT_GRATIS_MESSAGE}
+                />
+                <div className="flex flex-wrap gap-1">
+                  {['{figura}', '{codigo}', '{escala}', '{precio final}'].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setFormData(prev => {
+                          const current = prev.gratisMessage || '';
+                          return {
+                            ...prev,
+                            gratisMessage: current.includes(tag) ? current : `${current} ${tag}`.trim()
+                          };
+                        });
+                        setSuccess(false);
+                      }}
+                      className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-[10px] font-mono font-bold cursor-pointer"
+                    >
+                      + {tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-container-lowest/75 border border-purple-500/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                      <ImagePlus className="w-3.5 h-3.5 text-purple-300" />
+                      <span>Mensaje «Imagen Extra»</span>
+                    </label>
+                    <span className="text-[10px] font-mono text-purple-300">
+                      Etiqueta: {'{imagenextra}'} • Solo si NO tiene imágenes reales
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData(prev => ({ ...prev, extraImageMessage: DEFAULT_EXTRA_IMAGE_MESSAGE }));
+                      setSuccess(false);
+                    }}
+                    className="text-[10px] text-purple-300 hover:underline font-semibold cursor-pointer"
+                  >
+                    Restaurar
+                  </button>
+                </div>
+                <textarea
+                  name="extraImageMessage"
+                  value={formData.extraImageMessage ?? ''}
+                  onChange={handleChange}
+                  rows={2}
+                  className="w-full p-2.5 bg-surface-container-high border border-outline-variant/40 rounded-lg text-xs font-mono text-on-surface focus:border-purple-400 focus:ring-1 focus:ring-purple-400 outline-none"
+                  placeholder={DEFAULT_EXTRA_IMAGE_MESSAGE}
+                />
+                <div className="flex flex-wrap gap-1">
+                  {['{figura}', '{codigo}', '{escala}', '{link}'].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setFormData(prev => {
+                          const current = prev.extraImageMessage || '';
+                          return {
+                            ...prev,
+                            extraImageMessage: current.includes(tag) ? current : `${current} ${tag}`.trim()
+                          };
+                        });
+                        setSuccess(false);
+                      }}
+                      className="px-2 py-0.5 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-200 text-[10px] font-mono font-bold cursor-pointer"
+                    >
+                      + {tag}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -3445,6 +3504,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
                     hasFreeShipping: previewHasFreeShipping,
                     shippingPaidTemplate: formData.shippingPaidMessage,
                     shippingFreeTemplate: formData.shippingFreeMessage,
+                    gratisTemplate: formData.gratisMessage,
                     extraImageTemplate: formData.extraImageMessage,
                     hasRealImages: previewHasRealImages,
                   });

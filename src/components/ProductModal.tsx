@@ -647,6 +647,7 @@ export function ProductModal({
       hasFreeShipping,
       shippingPaidTemplate: localConfig?.shippingPaidMessage,
       shippingFreeTemplate: localConfig?.shippingFreeMessage,
+      gratisTemplate: localConfig?.gratisMessage,
       extraImageTemplate: localConfig?.extraImageMessage,
       hasRealImages,
     });
@@ -1790,6 +1791,7 @@ export function ProductModal({
                         { tag: '{forma de pago en meses}', label: '+ {forma de pago en meses}' },
                         { tag: '{envioPago}', label: '+ {envioPago}' },
                         { tag: '{envioGratis}', label: '+ {envioGratis}' },
+                        { tag: '{gratis}', label: '+ {gratis}' },
                         { tag: '{imagenextra}', label: '+ {imagenextra}' },
                         { tag: '{precio final}', label: '+ {precio final}' },
                         { tag: '({precio final}/2)', label: '+ ({precio final}/2)' },

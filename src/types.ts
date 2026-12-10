@@ -62,6 +62,7 @@ export interface SiteConfig {
   paymentMonthlyMessage?: string; // Mensaje configurable para {forma de pago en meses}
   shippingPaidMessage?: string; // Mensaje configurable para {envioPago} (cuando NO tiene envío gratis)
   shippingFreeMessage?: string; // Mensaje configurable para {envioGratis} (cuando SÍ tiene envío gratis)
+  gratisMessage?: string; // Mensaje configurable para {gratis} (solo visible cuando Envío gratis está activado)
   extraImageMessage?: string; // Mensaje configurable para {imagenextra}
   searchWhatsAppMessageTemplate?: string;
   cloudinaryCloudName?: string;

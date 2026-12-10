@@ -30,6 +30,9 @@ export const DEFAULT_SHIPPING_PAID_MESSAGE =
 export const DEFAULT_SHIPPING_FREE_MESSAGE =
 `• Envío GRATIS incluido a todo el país.`;
 
+export const DEFAULT_GRATIS_MESSAGE =
+`¡Envío GRATIS!`;
+
 export const DEFAULT_EXTRA_IMAGE_MESSAGE =
 `• Si querés ver fotos reales o más detalles de la figura, avisame y te las envío.`;
 
@@ -500,6 +503,7 @@ export function processWhatsAppTemplate({
   hasFreeShipping = false,
   shippingPaidTemplate,
   shippingFreeTemplate,
+  gratisTemplate,
   extraImageTemplate,
   hasRealImages = false,
   appendLinkIfMissing = true,
@@ -519,6 +523,7 @@ export function processWhatsAppTemplate({
   hasFreeShipping?: boolean;
   shippingPaidTemplate?: string;
   shippingFreeTemplate?: string;
+  gratisTemplate?: string;
   extraImageTemplate?: string;
   hasRealImages?: boolean;
   appendLinkIfMissing?: boolean;
@@ -532,9 +537,9 @@ export function processWhatsAppTemplate({
     text = isQuoting ? DEFAULT_ADMIN_QUOTE_TEMPLATE : DEFAULT_USER_INQUIRY_TEMPLATE;
   }
 
-  // 0. Reemplazos de bloques configurables {forma de pago default}, {forma de pago en meses}, {envioPago}, {envioGratis} y {imagenextra}
+  // 0. Reemplazos de bloques configurables {forma de pago default}, {forma de pago en meses}, {envioPago}, {envioGratis}, {gratis} y {imagenextra}
   const hasConfigurableBlocks =
-    /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses)|env[ií]o\s*(?:pago|gratis)|env[ií]o_(?:pago|gratis)|imagen\s*extra|imagen_extra)\s*\}/i.test(
+    /\{\s*(?:forma(?:\s+de)?\s+pago\s*(?:default|en\s+meses|meses)|forma_de_pago_(?:default|en_meses)|pago\s*(?:default|en\s+meses)|env[ií]o\s*(?:pago|gratis)|env[ií]o_(?:pago|gratis)|gratis|imagen\s*extra|imagen_extra)\s*\}/i.test(
       text
     );
 
@@ -559,6 +564,7 @@ export function processWhatsAppTemplate({
         hasFreeShipping,
         shippingPaidTemplate,
         shippingFreeTemplate,
+        gratisTemplate,
         extraImageTemplate,
         hasRealImages,
         appendLinkIfMissing: false,
@@ -577,14 +583,18 @@ export function processWhatsAppTemplate({
       shippingPaidTemplate !== undefined ? shippingPaidTemplate.trim() : DEFAULT_SHIPPING_PAID_MESSAGE;
     const resolvedShippingFreeRaw =
       shippingFreeTemplate !== undefined ? shippingFreeTemplate.trim() : DEFAULT_SHIPPING_FREE_MESSAGE;
+    const resolvedGratisRaw =
+      gratisTemplate !== undefined ? gratisTemplate.trim() : DEFAULT_GRATIS_MESSAGE;
     const resolvedExtraImageRaw =
       extraImageTemplate !== undefined ? extraImageTemplate.trim() : DEFAULT_EXTRA_IMAGE_MESSAGE;
 
-    // Si "envio gratis" está seleccionado: {envioPago} se oculta y {envioGratis} se ve; y viceversa.
+    // Si "envio gratis" está seleccionado: {envioPago} se oculta y {envioGratis} / {gratis} se ven; y viceversa.
     const resolvedShippingPaidSnippet =
       !hasFreeShipping && resolvedShippingPaidRaw ? expandSnippet(resolvedShippingPaidRaw) : '';
     const resolvedShippingFreeSnippet =
       hasFreeShipping && resolvedShippingFreeRaw ? expandSnippet(resolvedShippingFreeRaw) : '';
+    const resolvedGratisSnippet =
+      hasFreeShipping && resolvedGratisRaw ? expandSnippet(resolvedGratisRaw) : '';
     const resolvedExtraImageSnippet =
       !hasRealImages && resolvedExtraImageRaw ? expandSnippet(resolvedExtraImageRaw) : '';
 
@@ -599,12 +609,13 @@ export function processWhatsAppTemplate({
       )
       .replace(/\{\s*(?:env[ií]o\s*pago|env[ií]o_pago)\s*\}/gi, () => resolvedShippingPaidSnippet)
       .replace(/\{\s*(?:env[ií]o\s*gratis|env[ií]o_gratis)\s*\}/gi, () => resolvedShippingFreeSnippet)
+      .replace(/\{\s*gratis\s*\}/gi, () => resolvedGratisSnippet)
       .replace(/\{\s*(?:imagen\s*extra|imagen_extra)\s*\}/gi, () => resolvedExtraImageSnippet);
 
-    // Limpiar líneas vacías residuales generadas al ocultar etiquetas inactivas
+    // Limpiar espacios múltiples en línea y líneas vacías residuales generadas al ocultar etiquetas inactivas
     text = text
       .split('\n')
-      .map((line) => line.replace(/[ \t]+$/g, ''))
+      .map((line) => line.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/g, ''))
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();

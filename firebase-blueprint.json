@@ -92,6 +92,7 @@
         "paymentMonthlyMessage": { "type": "string" },
         "shippingPaidMessage": { "type": "string" },
         "shippingFreeMessage": { "type": "string" },
+        "gratisMessage": { "type": "string" },
         "extraImageMessage": { "type": "string" },
         "instagram": { "type": "string" },
         "facebook": { "type": "string" },
