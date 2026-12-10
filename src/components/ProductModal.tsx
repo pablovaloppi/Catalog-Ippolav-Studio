@@ -172,7 +172,7 @@ export function ProductModal({
   });
   const [includeDefaultPayment, setIncludeDefaultPayment] = useState<boolean>(true);
   const [includeMonthlyPayment, setIncludeMonthlyPayment] = useState<boolean>(false);
-  const [hasFreeShipping, setHasFreeShipping] = useState<boolean>(false);
+  const [hasFreeShipping, setHasFreeShipping] = useState<boolean>(true);
   const [adminCopied, setAdminCopied] = useState<boolean>(false);
 
   // Estados de guardado de precio
@@ -199,7 +199,7 @@ export function ProductModal({
   useEffect(() => {
     setIncludeDefaultPayment(true);
     setIncludeMonthlyPayment(false);
-    setHasFreeShipping(false);
+    setHasFreeShipping(true);
   }, [product?.id]);
 
   // Cada vez que cambia la escala seleccionada o el producto, cargar el precio guardado para esa escala

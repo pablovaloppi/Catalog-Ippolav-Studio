@@ -500,7 +500,7 @@ export function processWhatsAppTemplate({
   paymentModes,
   paymentDefaultTemplate,
   paymentMonthlyTemplate,
-  hasFreeShipping = false,
+  hasFreeShipping = true,
   shippingPaidTemplate,
   shippingFreeTemplate,
   gratisTemplate,

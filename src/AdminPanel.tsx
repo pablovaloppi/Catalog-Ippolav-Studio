@@ -2317,7 +2317,7 @@ function ConfigForm({ config }: { config: SiteConfig }) {
     default: true,
     monthly: false,
   });
-  const [previewHasFreeShipping, setPreviewHasFreeShipping] = useState<boolean>(false);
+  const [previewHasFreeShipping, setPreviewHasFreeShipping] = useState<boolean>(true);
   const [previewHasRealImages, setPreviewHasRealImages] = useState<boolean>(false);
 
   useEffect(() => {
