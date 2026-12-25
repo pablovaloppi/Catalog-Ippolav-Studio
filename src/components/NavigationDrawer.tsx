@@ -1,4 +1,6 @@
-import { X, Home, Palette, Shapes, HelpCircle, MessageCircle, Heart } from 'lucide-react';
+import { X, Home, Palette, Shapes, HelpCircle, MessageCircle, Heart, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 interface NavigationDrawerProps {
   isOpen: boolean;
@@ -15,6 +17,8 @@ export function NavigationDrawer({
   onOpenFavorites,
   isFavoritesActive = false
 }: NavigationDrawerProps) {
+  const { isAdmin } = useAuth();
+
   return (
     <>
       <div
@@ -122,6 +126,19 @@ export function NavigationDrawer({
               <MessageCircle className="w-5 h-5" />
               <span>Contacto</span>
             </a>
+
+            {isAdmin && (
+              <div className="pt-3 mt-3 border-t border-outline-variant/30">
+                <Link
+                  to="/admin"
+                  onClick={onClose}
+                  className="flex items-center gap-3 text-primary bg-primary/10 hover:bg-primary/20 border border-primary/30 px-4 py-3 rounded-lg active:opacity-80 transition-all text-sm font-semibold"
+                >
+                  <ShieldCheck className="w-5 h-5" />
+                  <span>Panel de Administrador</span>
+                </Link>
+              </div>
+            )}
           </nav>
         </div>
       </aside>
